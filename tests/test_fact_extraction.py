@@ -14,3 +14,8 @@ def test_address_inside_the_salutation_or_a_to_line_is_still_the_candidates():
     assert extract_facts("To: priya.s@acmeworks.example\nWelcome aboard.")["sender_email"]["value"] is None
     both = extract_facts("Dear priya.s@acmeworks.example,\nContact hr@acmeworks.example for joining.")
     assert both["sender_email"]["value"] == "hr@acmeworks.example"
+
+
+def test_unpunctuated_dear_line_does_not_strip_contact_email():
+    facts = extract_facts("Dear candidate please reply to hr@acmeworks.example to accept.")
+    assert facts["sender_email"]["value"] == "hr@acmeworks.example"
