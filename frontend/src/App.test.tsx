@@ -144,6 +144,16 @@ describe('analysis result', () => {
     for (const engineWord of ['offset', 'score floor', "'likely legitimate'"]) expect(why.textContent).not.toContain(engineWord)
   })
 
+  it('does not call the absence of community reports a pass', async () => {
+    await showResult(payload({ checks: [
+      { check_name: 'community_reports', status: 'pass', details: 'No matching reports.' },
+      { check_name: 'payment_detection', status: 'pass', details: 'No payment demand found.' },
+    ] }))
+    const ledger = screen.getByRole('table', { name: 'Evidence' })
+    expect(within(ledger).getByText('No matching reports')).toBeInTheDocument()
+    expect(within(ledger).getAllByText('Passed')).toHaveLength(1)
+  })
+
   it('renders ledger names, status glyphs and details in API order', async () => {
     await showResult(payload({ checks: [
       { check_name: 'sender_authentication', status: 'pass', details: 'DMARC and aligned DKIM passed.' },

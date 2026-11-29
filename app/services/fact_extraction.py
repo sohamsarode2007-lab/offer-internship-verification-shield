@@ -51,7 +51,8 @@ URL_DOMAIN_PATTERN = re.compile(
     re.IGNORECASE,
 )
 # Lines addressed TO the candidate: their addresses are not the sender's.
-_RECIPIENT_LINE = re.compile(r"^\s*(?:to|cc|bcc)\s*:|^\s*dear\b", re.IGNORECASE)
+_RECIPIENT_LINE = re.compile(r"^\s*(?:to|cc|bcc)\s*:", re.IGNORECASE)
+_SALUTATION = re.compile(r"^\s*dear\b[^,:\n]{0,60}[,:]?", re.IGNORECASE)
 
 
 def create_field_dict(value: Any, confidence: float) -> Dict[str, Any]:
@@ -92,7 +93,7 @@ def select_sender_email(text: str) -> Tuple[Optional[str], Optional[str]]:
     Choose the sender/contact address claimed in the text.
 
     Rules:
-      1. Ignore addresses on lines starting with To:/Cc:/Bcc:/Dear (the candidate).
+      1. Ignore addresses on lines starting with To:/Cc:/Bcc:, and in a leading "Dear ...," salutation (the candidate).
       2. Ignore UPI handles (name@ybl, name@paytm, ...).
       3. If any remaining address is a free or disposable mailbox, choose it (that is the risk signal);
          otherwise choose the first remaining address.
@@ -103,6 +104,7 @@ def select_sender_email(text: str) -> Tuple[Optional[str], Optional[str]]:
     for line in text.splitlines():
         if _RECIPIENT_LINE.match(line):
             continue
+        line = _SALUTATION.sub("", line, count=1)
         for m in EMAIL_PATTERN.finditer(line):
             domain = m.group(1).lower()
             if is_upi_handle(domain):
