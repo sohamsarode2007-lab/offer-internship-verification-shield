@@ -264,7 +264,7 @@ function Result({ result, input, onResult, onClear }: { result: AnalyzeResponse;
     const score = Number.isInteger(result.overall_risk_score) ? result.overall_risk_score : result.overall_risk_score.toFixed(1)
     const lines = [
       `Verdict: ${verdict?.title ?? band ?? 'Unknown'} (${score}/100)`,
-      ...(result.factors?.slice(0, 3).map((f) => `- ${f}`) ?? []),
+      ...(result.risk_factors?.slice(0, 3).map((f) => `- ${f}`) ?? []),
     ]
     try { await navigator.clipboard.writeText(lines.join('\n')); setCopiedSummary(true) } catch { /* ignore */ }
   }
