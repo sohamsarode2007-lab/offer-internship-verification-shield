@@ -8,6 +8,7 @@
 
 # Environments / caches
 .venv/
+tools/poppler/
 venv/
 __pycache__/
 *.pyc

@@ -281,6 +281,15 @@ QR_SCAN_DPI = 150
 QR_SCAN_MAX_PAGES = 3
 
 
+def _poppler_path() -> Optional[str]:
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[2] / "tools" / "poppler"
+    for bin_dir in sorted(root.glob("*/Library/bin"), reverse=True):
+        if (bin_dir / "pdftoppm.exe").is_file():
+            return str(bin_dir)
+    return None
+
+
 def _pdf_upi_qr_lines(file_bytes: bytes, doc: str) -> str:
     """Best effort: UPI payment QR codes on the first pages of a PDF, held in memory only.
 
@@ -297,7 +306,7 @@ def _pdf_upi_qr_lines(file_bytes: bytes, doc: str) -> str:
             if (w_pt * scale) * (h_pt * scale) > upi_payment.MAX_QR_PIXELS:
                 return ""
         images = pdf2image.convert_from_bytes(file_bytes, dpi=QR_SCAN_DPI, first_page=1, last_page=pages,
-                                              timeout=POPPLER_TIMEOUT)
+                                              timeout=POPPLER_TIMEOUT, poppler_path=_poppler_path())
         found = []
         for img in images:
             lines = upi_payment.upi_lines_from_image(cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR))
@@ -389,7 +398,7 @@ def _extract_pdf_text(file_bytes: bytes, doc: str) -> str:
             raise ValueError("reading this scanned PDF took too long; try fewer pages or a text-based PDF")
         try:
             images = pdf2image.convert_from_bytes(file_bytes, dpi=OCR_DPI, first_page=idx, last_page=idx,
-                                                  timeout=POPPLER_TIMEOUT)
+                                                  timeout=POPPLER_TIMEOUT, poppler_path=_poppler_path())
         except Exception as e:
             raise ValueError(f"scanned PDF could not be rendered for OCR ({type(e).__name__})") from e
         try:
