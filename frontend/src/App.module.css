@@ -185,3 +185,6 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--platinum
 .hintCards ol { margin: 4px 0; padding-left: 20px; display: grid; gap: 2px; }
 
 .sourceNote { display: block; font-size: 0.82em; opacity: 0.8; margin-top: 2px; }
+.payNotice { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 0 0 16px; padding: 14px 16px; border: 1px solid var(--graphite); border-inline-start: 2px solid var(--platinum); background: var(--basalt); color: var(--platinum); }
+.payNotice p { margin: 0; max-width: 62ch; font-size: 14px; }
+

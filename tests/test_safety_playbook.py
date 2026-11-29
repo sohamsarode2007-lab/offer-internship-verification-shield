@@ -50,3 +50,16 @@ def test_clean_offer_gets_no_actions():
 def test_offer_text_never_appears_in_output():
     secret = "Rahul Sharma 9876543210"
     assert secret not in str(build_safety_actions([PAY], secret, "high risk"))
+
+
+def test_phone_contact_adds_a_chakshu_step_that_does_not_promise_recovery():
+    actions = build_safety_actions([PAY], "Call us on WhatsApp and pay the fee", "high risk")
+    assert ids(actions) == ["payment", "report", "report_number"]
+    step = actions[-1]
+    assert step["url"] == "https://sancharsaathi.gov.in/sfc/" and step["urgent"] is False
+    assert "does not recover money" in step["steps"][1] and "30 days" in step["steps"][0]
+
+
+def test_no_chakshu_step_without_a_phone_channel_or_without_a_scam_signal():
+    assert "report_number" not in ids(build_safety_actions([PAY], "pay the fee by email", "high risk"))
+    assert "report_number" not in ids(build_safety_actions([OK_PAY], "Call us on WhatsApp", "likely legitimate"))

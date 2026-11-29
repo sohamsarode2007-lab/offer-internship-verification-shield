@@ -424,3 +424,15 @@ been verified in this workspace.
   risk (found by case EC60).
 - The nine probe cases are fictional and written with the rules in mind; they check behaviour and are not an accuracy sample.
 
+## Result dial, payment entry point, share target, Chakshu step
+
+- The dial on the result page marks the same 0-100 rule-based score and the same bands (0-30, 31-60, 61+) already shown as
+  text. It is labelled "Rule-based indicator, not a probability" and uses line weight and dashes, not colour alone.
+- "About to pay someone?" is a prompt and a focus shortcut for the paste box. It runs no separate check.
+- Share target: on an Android phone with the site installed as an app, text shared from WhatsApp or another app is placed in
+  the paste box. The text goes to a service worker in the browser, is held in the browser's Cache API until the page reads it,
+  then deleted; it is never put in a URL and never reaches the server. Not verified on a real device or on iPhone.
+- Chakshu step: shown only when the result looks risky and the offer text mentions a call, SMS, WhatsApp or phone. It
+  says reports are wanted within 30 days (the page's own wording) and that Chakshu does not recover money. What happens to a
+  report is not stated on the page, so the app says nothing about outcomes.
+

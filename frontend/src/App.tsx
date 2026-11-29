@@ -4,6 +4,8 @@ import { buildInvestigationReport } from './investigationReport'
 import { CONSENT_TEXT, CONSENT_VERSION, LINK_CONSENT_TEXT } from './consent'
 import type { AnalyzeResponse, CheckResult, DisputeRequest, InstitutionDashboard, ReportableIndicator, RiskBand, ScamCategory, TopSender } from './api/types'
 import styles from './App.module.css'
+import { RiskDial } from './RiskDial'
+import { takeSharedText } from './share'
 
 const labelByCheck: Record<string, string> = {
   sender_authentication: 'Who sent it', domain_verification: 'Email domain',
@@ -41,6 +43,15 @@ function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitt
   const [linkConsent, setLinkConsent] = useState(false)
   useEffect(() => { let live = true; loadConfig().then(c => { if (live) setLinkOffer(c.link_lookups) }); return () => { live = false } }, [])
   const fileInputId = useId()
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const [payMode, setPayMode] = useState(false)
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has('shared')) return
+    let live = true
+    takeSharedText().then(shared => { if (live && shared) setText(shared) })
+    window.history.replaceState(null, '', window.location.pathname)
+    return () => { live = false }
+  }, [])
   const [pickNote, setPickNote] = useState('')
   async function run(event: FormEvent) {
     event.preventDefault(); setError('')
@@ -52,9 +63,10 @@ function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitt
   }
   return <section className={styles.home}>
     <div className={styles.homeIntro}><h1>Check an offer before you pay anything.</h1><p>We check payment requests, sender details and available company records.</p></div>
+    <div className={styles.payNotice}><p><strong>About to pay someone?</strong> Genuine employers don't charge for the job itself, so a fee, deposit, kit charge or UPI request to get an offer is a warning sign.</p><button type="button" className={styles.secondaryButton} onClick={() => { setPayMode(true); textRef.current?.focus() }}>Check a payment request first</button></div>
     <form onSubmit={run} className={styles.intake}>
       <div className={styles.intakeGrid}>
-        <label className={styles.textWell}><span>Paste offer text</span><textarea value={text} onChange={e => setText(e.target.value)} disabled={busy} placeholder="Paste the message or offer letter here" rows={12}/></label>
+        <label className={styles.textWell}><span>Paste offer text</span><textarea ref={textRef} value={text} onChange={e => setText(e.target.value)} disabled={busy} placeholder={payMode ? "Paste the payment request, the UPI ID and the offer text you have" : "Paste the message or offer letter here"} rows={12}/></label>
         <div className={styles.uploadWell}><label htmlFor={fileInputId} className={styles.uploadLabel}>Choose up to 5 files (PDF, image or .txt), or one .eml</label><input id={fileInputId} type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.eml,.txt" disabled={busy} onChange={e => { const picked = Array.from(e.target.files ?? []); setFiles(picked.slice(0, 5)); setPickNote(picked.length > 5 ? `Only the first 5 of ${picked.length} files were kept.` : picked.length > 1 && picked.some(f => f.name.toLowerCase().endsWith('.eml')) ? 'An .eml must be uploaded on its own. Choose either the .eml or the other files.' : '') }}/>
           <p className={styles.help}>Uploading the original email lets us read its sender-check results (SPF, DKIM, DMARC). Anyone can edit those lines in a file, so a failure counts against the offer but a pass is never counted as proof. Upload one .eml on its own; PDFs, images and .txt files can go together (up to 5).</p><p className={styles.help}>Gmail: open the message → ⋮ → “Download message”.</p>
           {pickNote && <p className={styles.help} role="status">{pickNote}</p>}{files.length > 0 && <p className={styles.selectedFile}>Selected: {files.map(f => f.name).join(', ')}</p>}
@@ -207,6 +219,7 @@ function SafetyActions({ actions }: { actions: NonNullable<AnalyzeResponse['safe
         <a href={`tel:${a.helpline}`}>Call {a.helpline}</a>
         <a href={a.url} target="_blank" rel="noopener noreferrer">National Cyber Crime Reporting Portal</a>
       </span>}
+      {a.id === 'report_number' && a.url && <span className={styles.actions}><a href={a.url} target="_blank" rel="noopener noreferrer">Open Chakshu (Sanchar Saathi)</a></span>}
     </li>)}</ul></section>
 }
 
@@ -247,7 +260,7 @@ function Result({ result, input, onResult, onClear }: { result: AnalyzeResponse;
   const verdict = band ? verdictText[band] ?? { title: band.charAt(0).toUpperCase() + band.slice(1) } : null
   const canReport = Boolean(result.report_token && band && REPORTABLE_BANDS.has(band))
   return <section className={styles.result} aria-live="polite">
-    <div className={styles.resultSide}>{band && verdict && <div className={`${styles.verdict} ${bandClass(band)}`}><h1>{verdict.title}</h1>{verdict.subline && <p className={styles.verdictSubline}>{verdict.subline}</p>}<p className={styles.score}><span>{Number.isInteger(result.overall_risk_score) ? result.overall_risk_score : result.overall_risk_score.toFixed(1)}</span> / 100</p><p className={styles.completeness}>{result.completeness_percentage}% information completeness</p></div>}
+    <div className={styles.resultSide}>{band && verdict && <div className={`${styles.verdict} ${bandClass(band)}`}><h1>{verdict.title}</h1>{verdict.subline && <p className={styles.verdictSubline}>{verdict.subline}</p>}<p className={styles.score}><span>{Number.isInteger(result.overall_risk_score) ? result.overall_risk_score : result.overall_risk_score.toFixed(1)}</span> / 100</p><RiskDial score={result.overall_risk_score} band={band}/><p className={styles.completeness}>{result.completeness_percentage}% information completeness</p></div>}
       {result.company_name?.trim() && <p className={styles.checkedCompany}>Checked: {result.company_name.trim()}</p>}
       {result.next_steps?.length > 0 && <section className={styles.guidance}><h2>What to do next</h2><ul>{result.next_steps.map((step, i) => <li key={i}>{step}</li>)}</ul>{(band === 'high risk' || band === 'insufficient evidence, verify manually') && <p className={styles.portalNote}>You can report this sender on the government's <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">National Cyber Crime Reporting Portal</a>. If you have already paid, call 1930 first.</p>}</section>}
       <div className={styles.actions}>{canReport && <button onClick={() => setReportOpen(true)}>Share a suspected scam</button>}<button type="button" className={styles.secondaryButton} onClick={() => downloadReport(result)}>Download full report</button><button className={styles.secondaryButton} onClick={onClear}>Check another offer</button></div>

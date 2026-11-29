@@ -143,6 +143,23 @@ if os.path.isfile(frontend_index):
     if os.path.isdir(assets_dir):
         app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend_assets")
 
+    _public_files = {
+        name: (os.path.join(frontend_dist, name), media_type)
+        for name, media_type in (
+            ("manifest.webmanifest", "application/manifest+json"),
+            ("sw.js", "text/javascript"),
+            ("icon-192.png", "image/png"),
+            ("icon-512.png", "image/png"),
+        )
+    }
+
+    @app.get("/{public_name}", include_in_schema=False)
+    def serve_public_file(public_name: str):
+        entry = _public_files.get(public_name)
+        if entry is not None and os.path.isfile(entry[0]):
+            return FileResponse(entry[0], media_type=entry[1])
+        return FileResponse(frontend_index)
+
     @app.get("/", include_in_schema=False)
     def serve_frontend_root():
         return FileResponse(frontend_index)
