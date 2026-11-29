@@ -225,3 +225,10 @@ Community matches are not independently verified findings. Thresholds and
 consent do not guarantee that reports describe scams or represent distinct
 people. Students should treat a match as a warning to verify independently,
 not proof that an employer or identifier is fraudulent.
+
+## Shared text (install-as-app share target)
+
+When a person shares text to the installed app, the browser's service worker keeps it in the Cache API under one key until
+the page reads and deletes it. It is not sent to the server, not placed in a URL and not logged. If the worker is
+unavailable the share request is a POST to `/share-target` that the server does not handle.
+

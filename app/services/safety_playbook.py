@@ -5,12 +5,14 @@ Contact points are fixed constants: the National Cyber Crime Helpline 1930 and t
 Reporting Portal (cybercrime.gov.in). Nothing here is built from offer text, and it never claims an
 action was taken for the person. Steps are advice only, not legal advice.
 """
+import re
 from typing import Any, Dict, List
 
 from app.services import url_evidence
 
 HELPLINE = "1930"
 PORTAL_URL = "https://cybercrime.gov.in/"
+CHAKSHU_URL = "https://sancharsaathi.gov.in/sfc/"
 
 _REPORT = {
     "label": "Report it",
@@ -64,4 +66,10 @@ def build_safety_actions(checks: List[dict], raw_text: str, risk_band: str, link
     if payment or families or risk_band == "high risk":
         actions.append({"id": "report", "title": "If you have lost money or shared details",
                         "steps": _REPORT["steps"], "urgent": payment, "helpline": HELPLINE, "url": PORTAL_URL})
+    if (payment or families or risk_band == "high risk") and re.search(r"\b(?:whats\s?app|sms|call(?:ed|s)?|phone)\b", raw_text, re.I):
+        actions.append({"id": "report_number", "title": "Report the number that contacted you", "urgent": False,
+                        "steps": [
+                            "If the offer reached you by phone call, SMS or WhatsApp, you can report that number as suspected fraud on the Department of Telecommunications Chakshu page. The page asks for reports within 30 days.",
+                            "Chakshu is for reporting suspected fraud communications. It does not recover money; if you have lost money, use 1930 above.",
+                        ], "url": CHAKSHU_URL})
     return actions

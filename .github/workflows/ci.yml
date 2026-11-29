@@ -110,6 +110,11 @@ jobs:
       - name: Eval (curated cases must keep their expected bands)
         run: python eval/run_eval.py
 
+      - name: Weight sensitivity (prints which cases change band when a weight moves 25 and 50 percent)
+        run: |
+          python -m scripts.weight_sensitivity --pct 25
+          python -m scripts.weight_sensitivity --pct 50
+
   # Browser end-to-end flows (analyze, payment-demand floor, consent, withdrawal, dispute, dashboard).
   # Runs against ephemeral SQLite with offline fixtures; no external lookups and no real data.
   e2e:
