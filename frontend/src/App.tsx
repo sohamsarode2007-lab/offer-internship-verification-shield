@@ -91,7 +91,7 @@ function EvidenceLedger({ checks, meta = [] }: { checks: CheckResult[]; meta?: N
     const m = meta.find(item => item.check_name === check.check_name)
     return <tr className={styles.ledgerRow} key={`${check.check_name}-${index}`} style={{ '--row-index': index } as React.CSSProperties}>
       <th scope="row">{labelByCheck[check.check_name] ?? check.check_name.replaceAll('_', ' ')}</th>
-      <td><span className={styles.status}><span aria-hidden="true">{statusGlyph[check.status]}</span> {statusText[check.status]}</span>{m && <span className={styles.sourceNote}>Source: {sourceText[m.source] ?? m.source} · {affectsText[m.affects] ?? m.affects} · confidence: {m.confidence === 'none' ? 'not enough to tell' : m.confidence}</span>}{details && <details className={styles.details}><summary>Details</summary><p>{details}</p></details>}</td>
+      <td><span className={styles.status}><span aria-hidden="true">{statusGlyph[check.status]}</span> {check.check_name === 'community_reports' && check.status === 'pass' ? 'No matching reports' : statusText[check.status]}</span>{m && <span className={styles.sourceNote}>Source: {sourceText[m.source] ?? m.source} · {affectsText[m.affects] ?? m.affects} · confidence: {m.confidence === 'none' ? 'not enough to tell' : m.confidence}</span>}{details && <details className={styles.details}><summary>Details</summary><p>{details}</p></details>}</td>
     </tr>
   })}</tbody></table></div></section>
 }
@@ -247,7 +247,7 @@ function EmployerMessage({ message }: { message: NonNullable<AnalyzeResponse['em
   async function copy() { try { await navigator.clipboard.writeText(`Subject: ${message.subject}\n\n${message.body}`); setState('copied') } catch { setState('failed') } }
   return <section className={styles.addEvidence}><h2>{message.title}</h2><p>{message.why}</p>
     <ol>{message.steps.map((step, i) => <li key={i}>{step}</li>)}</ol>
-    <pre aria-label="Message to send" className={styles.help} style={{ whiteSpace: 'pre-wrap' }}>{`Subject: ${message.subject}\n\n${message.body}`}</pre>
+    <pre aria-label="Message to send" className={styles.help} style={{ whiteSpace: 'pre-wrap', marginBottom: 12 }}>{`Subject: ${message.subject}\n\n${message.body}`}</pre>
     <em>{message.caution}</em>
     <span className={styles.actions}><button type="button" className={styles.secondaryButton} onClick={copy}>{state === 'copied' ? 'Copied' : 'Copy message'}</button></span>
     {state === 'failed' && <p role="alert" className={styles.error}>Could not copy automatically. Select the message above and copy it yourself.</p>}
