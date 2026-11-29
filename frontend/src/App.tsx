@@ -135,7 +135,7 @@ function ReportDialog({ token, indicators, onClose }: { token: string; indicator
   return <div className={styles.modalBackdrop} onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}><div ref={dialogRef} className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="report-title" tabIndex={-1}>
     <button className={styles.closeButton} aria-label="Close report dialog" onClick={onClose}>Close</button>
     {!withdrawalCode ? step === 1 ? <><h2 id="report-title">Choose details to share</h2><p>Review the masked details extracted from this offer.</p>
-      <fieldset className={styles.indicators}><legend>Payment and contact details</legend>{indicators.map(indicator => <label key={indicator.id}><input type="checkbox" checked={selected.has(indicator.id)} onChange={() => toggle(indicator.id)}/><span>{({ upi: 'Payment UPI ID', bank: 'Payment bank account', phone: 'Contact phone', email: 'Sender email', domain: 'Sender email domain' })[indicator.indicator_type]}</span><span className={styles.masked}>{indicator.masked}</span></label>)}{!indicators.length && <p>No payment or contact details were available to share. The wording fingerprint can still be shared with consent.</p>}</fieldset>
+      <fieldset className={styles.indicators}><legend>Payment and contact details</legend>{indicators.map(indicator => <label key={indicator.id}><input type="checkbox" checked={selected.has(indicator.id)} onChange={() => toggle(indicator.id)}/><span>{({ upi: 'Payment UPI ID', bank: 'Payment bank account', phone: 'Contact phone', email: 'Sender email', domain: 'Sender email domain', telegram: 'Telegram handle' })[indicator.indicator_type]}</span><span className={styles.masked}>{indicator.masked}</span></label>)}{!indicators.length && <p>No payment or contact details were available to share. The wording fingerprint can still be shared with consent.</p>}</fieldset>
       <p className={styles.help}>Untick anything that’s yours or that you don’t want to share.</p>
       <button onClick={() => setStep(2)}>Continue</button>
     </> : <><h2 id="report-title">Review and consent</h2><p>Only the selected indicators and a redacted wording fingerprint will be shared.</p>
@@ -287,7 +287,7 @@ function TrendChart({ dashboard }: { dashboard: InstitutionDashboard }) {
 }
 
 const senderTypeLabels: Record<TopSender['indicator_type'], string> = {
-  email: 'Email', domain: 'Email domain', upi: 'UPI ID', phone: 'Phone', bank: 'Bank account',
+  email: 'Email', domain: 'Email domain', upi: 'UPI ID', phone: 'Phone', bank: 'Bank account', telegram: 'Telegram handle',
 }
 
 function SendersTable({ dashboard }: { dashboard: InstitutionDashboard }) {
