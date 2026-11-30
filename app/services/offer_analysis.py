@@ -102,6 +102,8 @@ def read_submission(text: Optional[str], loaded: list) -> Submission:
 
 def run_checks(db: Session, submission: Submission) -> Analysis:
     """Extract facts, run every check and score them. Nothing here stores anything."""
+    from concurrent.futures import ThreadPoolExecutor
+
     raw_text, email_result = submission.raw_text, submission.email_result
     facts = fact_extraction.extract_facts(raw_text)
     if email_result:
@@ -110,21 +112,31 @@ def run_checks(db: Session, submission: Submission) -> Analysis:
         auth_facts = dict(facts)
         auth_facts["sender_domain"] = {"value": email_result.get("sender_domain")}
         auth_facts["sender_email"] = {"value": None}
-        domain_check = domain_verification.verify_domain(auth_facts)
-        if body_domain:
+    else:
+        body_domain = None
+        auth_facts = facts
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        domain_future = pool.submit(domain_verification.verify_domain, auth_facts)
+        gstin_future = pool.submit(gstin_verification.verify_gstin, facts)
+
+        if email_result:
+            auth_check = email_auth.verify_sender_authentication(email_result, facts)
+        else:
+            auth_check = email_auth.not_applicable()
+        payment_check = payment_detection.detect_payment_demand(facts)
+        scam_text_check = scam_text.detect_scam_text(facts)
+        personal_data_check = personal_data_request.detect_personal_data_request(facts)
+        report_indicators = community_reports.extract_indicators(raw_text, email_result, payment_check)
+        signature = community_reports.minhash_signature(raw_text) if os.getenv("INDICATOR_PEPPER") else []
+        community_check = community_reports.lookup_community(db, report_indicators, signature)
+
+        domain_check = domain_future.result()
+        if email_result and body_domain:
             domain_check["details"] += f" Body-claimed domain: '{body_domain}'."
             domain_check["explanation"] = domain_check["details"]
-        auth_check = email_auth.verify_sender_authentication(email_result, facts)
-    else:
-        domain_check = domain_verification.verify_domain(facts)
-        auth_check = email_auth.not_applicable()
-    gstin_check = gstin_verification.verify_gstin(facts)
-    payment_check = payment_detection.detect_payment_demand(facts)
-    scam_text_check = scam_text.detect_scam_text(facts)
-    personal_data_check = personal_data_request.detect_personal_data_request(facts)
-    report_indicators = community_reports.extract_indicators(raw_text, email_result, payment_check)
-    signature = community_reports.minhash_signature(raw_text) if os.getenv("INDICATOR_PEPPER") else []
-    community_check = community_reports.lookup_community(db, report_indicators, signature)
+        gstin_check = gstin_future.result()
+
     check_dicts: list[CheckDict] = [domain_check, gstin_check, payment_check, auth_check, scam_text_check,
                                     personal_data_check, community_check]
     scoring = risk_scoring.calculate_risk_score(check_dicts, facts=facts)

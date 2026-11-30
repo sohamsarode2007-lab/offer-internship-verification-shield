@@ -29,6 +29,12 @@ LPA_LIMIT = 30.0
 
 _INTL_RE = re.compile(r"(?<![\w+])\+(\d{1,3})[\s().-]?(\d[\d\s().-]{6,14}\d)(?!\w)")
 
+_BOND_RE = re.compile(
+    r"\b(?:training\s+bond|employment\s+bond|service\s+bond|bond\s+amount|breakage\s+fee|"
+    r"forfeit\s+(?:your\s+)?(?:salary|stipend|pay)|liquidated\s+damages)\b",
+    re.I,
+)
+
 ONLINE_EDITORS = ("canva", "ilovepdf", "smallpdf", "sejda", "pdfescape", "pdf24", "photoshop", "pdffiller")
 
 
@@ -77,8 +83,47 @@ def pdf_metadata_note(file_bytes: Optional[bytes]) -> Optional[str]:
     return None
 
 
+def ctc_math_note(text: str) -> Optional[str]:
+    monthly_vals: List[float] = []
+    annual_vals: List[float] = []
+    for m in _PAY_RE.finditer(text):
+        try:
+            amount = float(m.group(1).replace(",", ""))
+        except ValueError:
+            continue
+        unit = (m.group(2) or "").lower()
+        if unit in ("month", "mo"):
+            monthly_vals.append(amount)
+        elif unit in ("year", "annum"):
+            annual_vals.append(amount)
+    for m in _LPA_RE.finditer(text):
+        annual_vals.append(float(m.group(1)) * 100_000.0)
+    if not monthly_vals or not annual_vals:
+        return None
+    expected_annual = monthly_vals[0] * 12.0
+    stated_annual = annual_vals[0]
+    if stated_annual > 0 and abs(expected_annual - stated_annual) / stated_annual > 0.25:
+        return ("The monthly pay and annual CTC figures in the offer do not add up "
+                "(monthly × 12 differs significantly from the stated annual package).")
+    return None
+
+
+def bond_clause_note(text: str) -> Optional[str]:
+    if _BOND_RE.search(text):
+        return ("The offer mentions a training/employment bond or salary-forfeiture penalty. "
+                "Read the terms carefully before signing.")
+    return None
+
+
 def collect_notes(text: str, pdf_bytes: Optional[bytes] = None) -> List[str]:
     from app.services.pdf_forensics import pdf_notes  # structure notes are informational too
     from app.services.url_evidence import url_notes
-    notes = [salary_note(text or ""), phone_note(text or ""), pdf_metadata_note(pdf_bytes)] + pdf_notes(pdf_bytes) + url_notes(text or "")
+    t = text or ""
+    notes = [
+        salary_note(t),
+        ctc_math_note(t),
+        bond_clause_note(t),
+        phone_note(t),
+        pdf_metadata_note(pdf_bytes),
+    ] + pdf_notes(pdf_bytes) + url_notes(t)
     return [n for n in notes if n]

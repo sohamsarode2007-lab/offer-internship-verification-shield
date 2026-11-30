@@ -5,6 +5,7 @@ import pytest
 from pypdf import PdfWriter
 
 from app.services import plausibility as pl
+from app.services.plausibility import bond_clause_note, ctc_math_note
 
 
 def pdf(producer="", creator=""):
@@ -83,3 +84,21 @@ def test_pdf_upload_note_reaches_the_result(api_client, monkeypatch):
     monkeypatch.setattr(ingestion, "_extract_pdf_text", lambda data, doc: "Intern offer. Rate products and earn commission.")
     body = api_client.post("/analyze", files={"file": ("offer.pdf", pdf(producer="Canva"), "application/pdf")}).json()
     assert any("online design or editing tool" in r["text"] for r in body["reasons"])
+
+
+def test_ctc_math_note_flags_mismatched_monthly_and_annual():
+    note = ctc_math_note("Stipend: Rs. 10,000 / month. Annual CTC: 6 LPA.")
+    assert note is not None and "do not add up" in note
+
+
+def test_ctc_math_note_allows_consistent_monthly_and_annual():
+    assert ctc_math_note("Salary: Rs. 50,000 / month. Annual CTC: 6 LPA.") is None
+
+
+def test_bond_clause_note_flags_training_bond():
+    note = bond_clause_note("Selected candidates must sign a 2-year training bond.")
+    assert note is not None and "bond" in note.lower()
+
+
+def test_bond_clause_note_ignores_normal_offer():
+    assert bond_clause_note("We are pleased to offer you a Software Intern role.") is None

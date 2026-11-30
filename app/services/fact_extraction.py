@@ -52,7 +52,7 @@ URL_DOMAIN_PATTERN = re.compile(
 )
 # Lines addressed TO the candidate: their addresses are not the sender's.
 _RECIPIENT_LINE = re.compile(r"^\s*(?:to|cc|bcc)\s*:", re.IGNORECASE)
-_SALUTATION = re.compile(r"^\s*dear\b[^,:\n]{0,60}[,:]?", re.IGNORECASE)
+_SALUTATION = re.compile(r"^\s*dear\b[^,:\n]{0,60}[,:]", re.IGNORECASE)
 
 
 def create_field_dict(value: Any, confidence: float) -> Dict[str, Any]:
