@@ -144,6 +144,22 @@ describe('analysis result', () => {
     for (const engineWord of ['offset', 'score floor', "'likely legitimate'"]) expect(why.textContent).not.toContain(engineWord)
   })
 
+  it('copies a short summary and returns the Share summary label after two seconds', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      vi.mocked(api.analyze).mockResolvedValueOnce(payload({ risk_factors: ['Payment demand found', 'Free email domain', 'No registration number', 'Fourth factor'] }))
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      render(<App />)
+      await user.type(screen.getByLabelText('Paste offer text'), 'Test offer text')
+      await user.click(screen.getByRole('button', { name: 'Check offer' }))
+      await user.click(await screen.findByRole('button', { name: 'Share summary' }))
+      expect(await screen.findByRole('button', { name: 'Summary copied' })).toBeInTheDocument()
+      expect(await navigator.clipboard.readText()).toBe('Verdict: High risk (72/100)\n- Payment demand found\n- Free email domain\n- No registration number')
+      vi.advanceTimersByTime(2100)
+      expect(await screen.findByRole('button', { name: 'Share summary' })).toBeInTheDocument()
+    } finally { vi.useRealTimers() }
+  })
+
   it('does not call the absence of community reports a pass', async () => {
     await showResult(payload({ checks: [
       { check_name: 'community_reports', status: 'pass', details: 'No matching reports.' },

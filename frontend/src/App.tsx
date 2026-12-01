@@ -254,9 +254,16 @@ function EmployerMessage({ message }: { message: NonNullable<AnalyzeResponse['em
   </section>
 }
 
+const COPIED_LABEL_MS = 2000
+
 function Result({ result, input, onResult, onClear }: { result: AnalyzeResponse; input: Submitted; onResult: (result: AnalyzeResponse, input: Submitted) => void; onClear: () => void }) {
   const [reportOpen, setReportOpen] = useState(false)
   const [copiedSummary, setCopiedSummary] = useState(false)
+  useEffect(() => {
+    if (!copiedSummary) return
+    const timer = window.setTimeout(() => setCopiedSummary(false), COPIED_LABEL_MS)
+    return () => window.clearTimeout(timer)
+  }, [copiedSummary])
   const band = result.risk_band
   const verdict = band ? verdictText[band] ?? { title: band.charAt(0).toUpperCase() + band.slice(1) } : null
   const canReport = Boolean(result.report_token && band && REPORTABLE_BANDS.has(band))
