@@ -38,7 +38,7 @@ production.
 - Schema changes go through a new Alembic migration; run `alembic upgrade head` and `alembic check`.
 
 ## Workflow
-- Work on clean-main. Push with a plain `git push`. Never push the local `master` branch, never use `--all`.
+- Work on main. Push with a plain `git push`. Never push the local `master` branch, never use `--all`.
 - Read the relevant code before editing. One commit per numbered item.
 - After every task: full suite + eval, push, confirm the GitHub Actions run passed (`gh run watch`).
 - End with a report: commits, test and eval results, CI result, anything not done and why, and judgment calls
