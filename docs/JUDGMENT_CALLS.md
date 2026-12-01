@@ -532,3 +532,24 @@ Status: **open** = not reviewed yet.
     registrars' domains, rate limits under load and the data.gov.in and Web Risk checks (skipped: no keys) are still
     untested.
 
+61. **Brand list widened from 13 to 42 brand names (open, needs your review).** Each added employer's website was opened and read on
+    2026-12-01 to confirm the domain is the company's own; none of those pages named recruiter email domains, so
+    "website domain" is what is recorded, not "recruiting domain". Left out on purpose: the banks (hdfcbank.com, icicibank.com
+    and axisbank.com now redirect to hdfc.bank.in, icici.bank.in and axis.bank.in, so their domain sets are in flux; SBI and Kotak were not read), Airtel
+    (only airtel.in was read), Zepto (page returned nothing), Zomato and Blinkit (not readable by the fetch tool; the Eternal
+    page lists them as group brands, so only eternal.com is recorded), Tata (the group uses dozens of domains and a short
+    list would fail real offers), CRED (cred.com may belong to someone else) and EY, SAP, L&T's "lnt" (too short or
+    unverified). LTIMindtree redirects to ltm.com (rebrand, Feb 2026); both domains are listed. The edit-distance rule
+    is switched off for eight brands (persistent, mphasis, cyient, eternal, reliance, mahindra, cisco, intel) because it
+    would have flagged emphasis, client, external, alliance, disco and inter. Known remaining risk: a recruiter who writes
+    from a domain that is not listed (for example Zoho's corporate mail domain) is called a lookalike only when the label
+    is the brand plus extra words or a one-letter variant; other domains pass. Also, `email_auth` uses the same brand keys for
+    display names in uploaded .eml files, so a display name that is just the word "Eternal" or "Persistent" from another
+    domain adds +25 there.
+62. **Foreign calling code on a domestic offer, +10 (open, needs your review).** New check `foreign_contact_number`
+    (`app/services/contact_number.py`). It fires only when the offer looks Indian (rupee amount or an Indian company
+    number) and the text has no Indian-format number at all. The weight is a guess, set low because overseas HR and
+    remote roles are legitimate; it has not been measured against real offers. It does not use the TRAI 140/160 series or
+    any lookup service (a carrier lookup would send a third party's phone number abroad). The row is left out of the
+    result unless it fires, so it adds no "Not applicable" line to every result.
+

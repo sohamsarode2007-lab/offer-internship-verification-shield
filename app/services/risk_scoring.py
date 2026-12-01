@@ -29,6 +29,8 @@ Risk points (added):
        bank and documents are not added together (bank wins: +20); the check never forces high risk itself;
        bank/documents requests are ignored when placed after joining, any request when negated
        (app/services/personal_data_request.py)
+  +10  Contact number with a non-Indian country code on an offer priced in rupees or naming an Indian company
+       registration, when the text contains no Indian-format number (app/services/contact_number.py); never forces a band
   +25  Community indicator reported by 3-9 reports; +40 at 10+ reports
   +15  Community indicator in exactly 2 reports (on different days) whose other indicators tie them to at least 4
        distinct reports in total (one hop; app/services/community_reports.py); never added to the 3+ or 10+ points
@@ -81,6 +83,7 @@ W_SCAM_BOTH_EXTRA = 10.0
 W_PERSONAL_CREDENTIALS = 40.0
 W_PERSONAL_BANK = 20.0
 W_PERSONAL_DOCS = 10.0
+W_FOREIGN_CONTACT = 10.0
 W_REG_MISSING = 20.0
 W_NO_IDENTIFIERS = 20.0
 G_DOMAIN_PASS = 10.0
@@ -268,6 +271,11 @@ def calculate_risk_score(
         else:
             reason("The text asks for bank details or identity documents, which genuine employers usually ask for only "
                    "after an offer is accepted", personal_points)
+    foreign_contact = by_name.get("foreign_contact_number", {})
+    if foreign_contact.get("status") == "fail":
+        other_points += W_FOREIGN_CONTACT
+        factors.append(f"Contact number with a non-Indian country code (+{W_FOREIGN_CONTACT:g}): {foreign_contact.get('details', '')}")
+        reason("The contact number has a non-Indian country code on an offer that looks Indian", W_FOREIGN_CONTACT)
     community = by_name.get("community_reports", {})
     community_points = min(40.0, max(0.0, float(community.get("risk_points", community.get("score", 0)) or 0)))
     if community_points:
