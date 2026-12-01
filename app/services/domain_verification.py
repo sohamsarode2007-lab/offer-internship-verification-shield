@@ -77,7 +77,38 @@ BRAND_OFFICIAL_DOMAINS = {
     "amazon": {"amazon.com", "amazon.in", "amazon.jobs"},
     "google": {"google.com", "google.co.in"},
     "microsoft": {"microsoft.com"},
+    "ltm": {"ltm.com", "ltimindtree.com"},
+    "ltimindtree": {"ltm.com", "ltimindtree.com"},
+    "persistent": {"persistent.com"},
+    "mphasis": {"mphasis.com"},
+    "hexaware": {"hexaware.com"},
+    "birlasoft": {"birlasoft.com"},
+    "kpit": {"kpit.com"},
+    "coforge": {"coforge.com"},
+    "zensar": {"zensar.com"},
+    "cyient": {"cyient.com"},
+    "zoho": {"zoho.com"},
+    "freshworks": {"freshworks.com"},
+    "flipkart": {"flipkart.com"},
+    "swiggy": {"swiggy.com"},
+    "eternal": {"eternal.com"},
+    "paytm": {"paytm.com"},
+    "phonepe": {"phonepe.com"},
+    "razorpay": {"razorpay.com"},
+    "meesho": {"meesho.com"},
+    "nykaa": {"nykaa.com"},
+    "reliance": {"ril.com", "jio.com", "ajio.com"},
+    "mahindra": {"mahindra.com", "techmahindra.com", "mahindracareers.com"},
+    "larsentoubro": {"larsentoubro.com"},
+    "ibm": {"ibm.com"},
+    "oracle": {"oracle.com"},
+    "cisco": {"cisco.com"},
+    "intel": {"intel.com"},
+    "kpmg": {"kpmg.com"},
+    "pwc": {"pwc.com"},
 }
+# Brands that only match by exact label or as a hyphen-separated word, never by edit distance.
+EDIT_DISTANCE_EXEMPT = {"persistent", "mphasis", "cyient", "eternal", "reliance", "mahindra", "cisco", "intel"}
 ALL_OFFICIAL_DOMAINS = set().union(*BRAND_OFFICIAL_DOMAINS.values())
 
 
@@ -105,7 +136,7 @@ def find_lookalike(host: str) -> Optional[str]:
             return f"'{reg}' embeds the brand '{brand}' with extra words; official domain(s): {official_list}"
         # Typosquat: edit distance 1 for 5-7 char brands, 1-2 for 8+ char brands.
         # (Shorter brands are handled by the exact/token rules above only.)
-        if len(brand) >= 5:
+        if len(brand) >= 5 and brand not in EDIT_DISTANCE_EXEMPT:
             max_d = 1 if len(brand) <= 7 else 2
             for candidate in {label, *tokens}:
                 d = Levenshtein.distance(candidate, brand)

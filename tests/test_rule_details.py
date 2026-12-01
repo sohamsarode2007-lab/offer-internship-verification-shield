@@ -54,3 +54,33 @@ def test_extra_phrase_demand_fails(name, demand, negated):
 @pytest.mark.parametrize("name,demand,negated", PAYMENT_PAIRS, ids=[p[0] for p in PAYMENT_PAIRS])
 def test_extra_phrase_negated_passes(name, demand, negated):
     assert _status(negated) == "pass"
+
+
+# --- Brands added after reading each company's own website --------------------
+
+@pytest.mark.parametrize("domain", [
+    "ltm.com", "ltimindtree.com", "careers.persistent.com", "jobs.hexaware.com", "mahindracareers.com",
+    "jio.com", "careers.cisco.com", "flipkart.com",
+])
+def test_added_brands_official_domains_are_not_lookalikes(domain):
+    assert dv.find_lookalike(domain) is None
+
+
+@pytest.mark.parametrize("domain", [
+    "ltm-careers.example", "flipcart.example", "swiggi.example", "hexawaer.example", "paytm-hr.example",
+    "oracle-careers.example", "ibm-jobs.example", "persistent.example", "persistent-careers.example",
+    "reliance-jobs.example",
+])
+def test_added_brands_are_matched_by_label_word_or_typo(domain):
+    assert dv.find_lookalike(domain) is not None
+
+
+@pytest.mark.parametrize("domain", [
+    "emphasis.example", "inter.example", "client.example", "external.example", "alliance.example", "disco.example",
+])
+def test_edit_distance_exempt_brands_do_not_flag_ordinary_words(domain):
+    assert dv.find_lookalike(domain) is None
+
+
+def test_every_exempt_brand_is_in_the_table():
+    assert dv.EDIT_DISTANCE_EXEMPT <= set(dv.BRAND_OFFICIAL_DOMAINS)
