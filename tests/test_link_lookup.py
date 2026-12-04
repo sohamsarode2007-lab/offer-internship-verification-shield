@@ -34,7 +34,7 @@ def test_nothing_happens_without_consent_or_operator_switch(monkeypatch):
     monkeypatch.setattr(ll, "_get_json", lambda u: pytest.fail("must not call"))
     monkeypatch.setattr(ll, "_head", lambda u, t=None: pytest.fail("must not visit"))
     assert ll.build_link_checks(TEXT, consent=False) == {"notes": [], "threat_listed": False}
-    monkeypatch.delenv("LINK_LOOKUPS")
+    monkeypatch.setenv("LINK_LOOKUPS", "0")
     assert ll.build_link_checks(TEXT, consent=True) == {"notes": [], "threat_listed": False}
 
 
@@ -155,8 +155,10 @@ def test_link_checks_have_a_per_connection_hourly_allowance(api_client, monkeypa
 
 def test_config_endpoint_reports_switch(api_client, monkeypatch):
     assert api_client.get("/config").json() == {"link_lookups": True}
-    monkeypatch.delenv("LINK_LOOKUPS")
+    monkeypatch.setenv("LINK_LOOKUPS", "0")
     assert api_client.get("/config").json() == {"link_lookups": False}
+    monkeypatch.delenv("LINK_LOOKUPS")
+    assert api_client.get("/config").json() == {"link_lookups": True}
 
 
 def test_zero_hop_tls_error_does_not_report_redirect(monkeypatch):

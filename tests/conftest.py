@@ -11,6 +11,8 @@ import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ["RATE_LIMIT_ENABLED"] = "0"
+for _name in ("LINK_LOOKUPS", "INFRA_AGE_LOOKUPS", "CAREERS_PAGE_LOOKUPS", "WEB_LOOKUP"):
+    os.environ[_name] = "0"
 
 from pathlib import Path  # noqa: E402
 

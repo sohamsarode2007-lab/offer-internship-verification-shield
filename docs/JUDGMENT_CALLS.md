@@ -570,3 +570,8 @@ Status: **open** = not reviewed yet.
     must be added by reading each site (a Codex prompt for that was given to you). The +25 weight is a guess. The check
     reads the sender's domain only; it does not look at institution names in the letter's body.
 
+66. **Every optional lookup is on by default (open, needs your review and a lawyer's read).** `LINK_LOOKUPS`,
+    `INFRA_AGE_LOOKUPS`, `CAREERS_PAGE_LOOKUPS` and `WEB_LOOKUP` are on unless set to 0, false, off or no, and the link
+    consent box is pre-ticked. This was your instruction for a GitHub-only project run locally. Link lookups therefore send
+    minimised links to Google Web Risk without a click unless the person unticks the box; a pre-ticked box is weaker
+    consent under DPDP than an unticked one. Tests set every switch to 0 so they stay offline.

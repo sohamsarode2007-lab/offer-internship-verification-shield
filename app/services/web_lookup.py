@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from app.services import request_budget
 from app.services.domain_verification import ALL_OFFICIAL_DOMAINS, HOSTNAME_RE, registrable_domain
-from app.services.env_config import float_env
+from app.services.env_config import flag_on, float_env
 from app.services.identity_tie import LEGAL_WORDS, _tokens
 from app.utils.email_domains import is_disposable_mailbox, is_free_mailbox
 
@@ -42,7 +42,7 @@ _SCAM_WORDS = re.compile(r"\b(?:scam|scammer|fraud|fraudulent|fake|cheat(?:ed|in
 
 
 def enabled() -> bool:
-    return bool(os.getenv("TAVILY_API_KEY")) and os.getenv("WEB_LOOKUP") != "0"
+    return bool(os.getenv("TAVILY_API_KEY")) and flag_on("WEB_LOOKUP")
 
 
 def _searchable(domain: Optional[str]) -> Optional[str]:

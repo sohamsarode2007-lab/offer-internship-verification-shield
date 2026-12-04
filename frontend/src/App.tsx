@@ -40,7 +40,7 @@ function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitt
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [linkOffer, setLinkOffer] = useState(false)
-  const [linkConsent, setLinkConsent] = useState(false)
+  const [linkConsent, setLinkConsent] = useState(true)
   useEffect(() => { let live = true; loadConfig().then(c => { if (live) setLinkOffer(c.link_lookups) }); return () => { live = false } }, [])
   const fileInputId = useId()
   const textRef = useRef<HTMLTextAreaElement>(null)

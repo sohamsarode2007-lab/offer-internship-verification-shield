@@ -107,7 +107,7 @@ been verified in this workspace.
 
 ## Internet Archive first-seen note
 
-- With `INFRA_AGE_LOOKUPS=1` (off by default) and only when neither RDAP nor WHOIS gave a usable domain age, the
+- Unless the operator sets `INFRA_AGE_LOOKUPS=0` (on by default), and only when neither RDAP nor WHOIS gave a usable domain age, the
   domain check adds one informational sentence with the month of the earliest successful capture in
   the Internet Archive's public CDX index. It never changes the status or the score: an archived copy
   does not show who sent an offer, and a missing copy proves nothing. Lookup failures add nothing.
@@ -272,7 +272,7 @@ been verified in this workspace.
 
 ## Link lookups (Web Risk, redirects, certificates)
 
-- Off by default. Runs only when the operator sets `LINK_LOOKUPS=1` and the person ticks the consent box for that
+- On by default. Runs unless the operator sets `LINK_LOOKUPS=0` or the person unticks the pre-ticked box for that
   check. For up to 3 links it asks Google Web Risk's Lookup API (needs `WEB_RISK_API_KEY`) and follows redirects from
   this server (HEAD only) to read the landing site's certificate.
 - Possible findings, all informational with no score effect: "threat-listed" by Web Risk, a redirect to a different
@@ -323,7 +323,7 @@ been verified in this workspace.
 
 ## Careers-page note
 
-- With `CAREERS_PAGE_LOOKUPS=1` (off by default) and a domain that passed the domain check, one informational
+- Unless the operator sets `CAREERS_PAGE_LOOKUPS=0` (on by default), and a domain that passed the domain check, one informational
   sentence says the domain serves a page that reads like a careers page. It never changes the status or the
   score, and a missing page is never reported: anyone can publish a careers page on a domain they control, so
   it does not show who sent an offer. Fetches are https only, to public addresses only, with no redirects,

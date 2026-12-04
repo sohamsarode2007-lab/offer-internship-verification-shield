@@ -112,11 +112,11 @@ The response to `/report` includes a one-time withdrawal code. `POST
 that report's contributions and decrements its counts. The code is shown once;
 store only a verifier, not the plaintext code.
 
-## Link lookups (optional, consented per check)
+## Link lookups (on by default, can be unticked per check)
 
-Decision: link lookups are off unless the operator sets `LINK_LOOKUPS=1`, and even then run only when the person
-ticks an unchecked-by-default box on that check (wording: `LINK_CONSENT_TEXT` in `frontend/src/consent.ts`). The
-consent covers that one check and is not remembered or stored.
+Decision: link lookups are on unless the operator sets `LINK_LOOKUPS=0`. The box on each check is pre-ticked and the
+person can untick it (wording: `LINK_CONSENT_TEXT` in `frontend/src/consent.ts`). The choice covers that one check and
+is not remembered or stored.
 
 - **What leaves the server:** for at most 3 links, a minimised web address (scheme, host and a short path; never the
   query, fragment, login part, or a path that looks like it holds an email, a name-like `@` or an 8+ digit number)
@@ -129,7 +129,7 @@ consent covers that one check and is not remembered or stored.
   Results appear as informational notes with no score effect, naming hosts only.
 - **Honest limits:** the only outcomes are "threat-listed" or "unknown". "Not listed" is never shown as safe. DNS can
   change between our address check and the visit (rebinding); a hardened egress proxy would be the next step.
-  A lookup to Google is a transfer to a third party; keep the switch off if that is not acceptable for your deployment.
+  A lookup to Google is a transfer to a third party; set `LINK_LOOKUPS=0` if that is not acceptable for your deployment.
 
 ## Live web search (on when TAVILY_API_KEY is set)
 

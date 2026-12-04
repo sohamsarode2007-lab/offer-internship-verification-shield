@@ -6,6 +6,8 @@ can see when a snapshot needs refreshing. A source with no date is reported as "
 """
 import contextlib
 import os
+
+from app.services.env_config import flag_on
 import sqlite3
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -78,8 +80,8 @@ def build_sources(today: Optional[date] = None) -> Dict[str, Any]:
             "link_lookups": link_lookup.is_enabled(),
             "web_risk_key_set": bool(os.getenv("WEB_RISK_API_KEY")),
             "live_registry": bool(os.getenv("DATA_GOV_IN_API_KEY")),
-            "domain_age_archive": os.getenv("INFRA_AGE_LOOKUPS") == "1",
-            "careers_page": os.getenv("CAREERS_PAGE_LOOKUPS") == "1",
+            "domain_age_archive": flag_on("INFRA_AGE_LOOKUPS"),
+            "careers_page": flag_on("CAREERS_PAGE_LOOKUPS"),
             "web_search": web_lookup.enabled(),
         },
         "request_budgets": budgets,
