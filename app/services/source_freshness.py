@@ -11,7 +11,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from app.services import brand_advisories, link_lookup, request_budget
+from app.services import brand_advisories, link_lookup, request_budget, web_lookup
 from app.services.risk_scoring import SCORING_MODEL
 
 REGISTRY_STALE_DAYS = 90
@@ -80,6 +80,7 @@ def build_sources(today: Optional[date] = None) -> Dict[str, Any]:
             "live_registry": bool(os.getenv("DATA_GOV_IN_API_KEY")),
             "domain_age_archive": os.getenv("INFRA_AGE_LOOKUPS") == "1",
             "careers_page": os.getenv("CAREERS_PAGE_LOOKUPS") == "1",
+            "web_search": web_lookup.enabled(),
         },
         "request_budgets": budgets,
     }

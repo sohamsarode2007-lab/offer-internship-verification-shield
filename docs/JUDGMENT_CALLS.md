@@ -552,4 +552,17 @@ Status: **open** = not reviewed yet.
     remote roles are legitimate; it has not been measured against real offers. It does not use the TRAI 140/160 series or
     any lookup service (a carrier lookup would send a third party's phone number abroad). The row is left out of the
     result unless it fires, so it adds no "Not applicable" line to every result.
+63. **Display-name rules replace the brand rule (open, needs your review).** The old +25 for a protected brand in an
+    uploaded email's display name is gone; the rules in CLAIMS.md replace it. It uses a short set of role words
+    (recruiting, hr, careers, talent, jobs, hiring, team and similar) to tell an organisation from a person's name, which is
+    still a word list, but a stable one. The rules are my design from the research notes, with no published
+    standard and untested thresholds. EC14 (an Amazon display name from an unrelated domain) still scores as before only
+    because the display name matches none of the domain's letters.
+64. **Live web search is on by default when a key is set (open, needs your review and a lawyer's read).** The domain
+    and (with a legal suffix) the company name are sent to Tavily on every check without a click. Tavily's terms bar
+    storing or caching its content and I found no stated processing region, query-retention terms or DPA text, so nothing
+    from results is stored or logged and the free tier should be assumed to log queries. Weight +15 is a guess. Fraud
+    hits from a search are noisy (name collisions, complaint pages about genuine employers), so the effect is capped,
+    needs 2 different reporting sites, and links are shown for the person to read. The budget is 30 credits a day (15 checks,
+    about 900 credits a month on the free 1,000), per process.
 

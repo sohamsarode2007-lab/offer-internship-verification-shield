@@ -16,6 +16,7 @@ from app.services.check_types import CheckDict
 from app.services import (
     community_reports,
     contact_number,
+    web_lookup,
     domain_verification,
     email_auth,
     fact_extraction,
@@ -117,9 +118,10 @@ def run_checks(db: Session, submission: Submission) -> Analysis:
         body_domain = None
         auth_facts = facts
 
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ThreadPoolExecutor(max_workers=3) as pool:
         domain_future = pool.submit(domain_verification.verify_domain, auth_facts)
         gstin_future = pool.submit(gstin_verification.verify_gstin, facts)
+        web_future = pool.submit(web_lookup.lookup, facts, (auth_facts.get("sender_domain") or {}).get("value"))
 
         if email_result:
             auth_check = email_auth.verify_sender_authentication(email_result, facts)
@@ -138,11 +140,14 @@ def run_checks(db: Session, submission: Submission) -> Analysis:
             domain_check["details"] += f" Body-claimed domain: '{body_domain}'."
             domain_check["explanation"] = domain_check["details"]
         gstin_check = gstin_future.result()
+        web_check = web_future.result()
 
     check_dicts: list[CheckDict] = [domain_check, gstin_check, payment_check, auth_check, scam_text_check,
                                     personal_data_check, community_check]
     if foreign_contact_check:
         check_dicts.append(foreign_contact_check)
+    if web_check:
+        check_dicts.append(web_check)
     scoring = risk_scoring.calculate_risk_score(check_dicts, facts=facts)
     return Analysis(facts=facts, check_dicts=check_dicts, scoring=scoring, report_indicators=report_indicators,
                     signature=signature, gstin_check=gstin_check)

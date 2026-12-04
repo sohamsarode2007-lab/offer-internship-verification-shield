@@ -31,6 +31,9 @@ Risk points (added):
        (app/services/personal_data_request.py)
   +10  Contact number with a non-Indian country code on an offer priced in rupees or naming an Indian company
        registration, when the text contains no Indian-format number (app/services/contact_number.py); never forces a band
+  +15  Live web search (app/services/web_lookup.py): at least 2 other websites have results that mention scams or
+       complaints together with the sender's domain or company name; together with community reports it is capped
+       at 60 unless a payment demand or a failed domain, registration or sender check also applies
   +25  Community indicator reported by 3-9 reports; +40 at 10+ reports
   +15  Community indicator in exactly 2 reports (on different days) whose other indicators tie them to at least 4
        distinct reports in total (one hop; app/services/community_reports.py); never added to the 3+ or 10+ points
@@ -84,6 +87,7 @@ W_PERSONAL_CREDENTIALS = 40.0
 W_PERSONAL_BANK = 20.0
 W_PERSONAL_DOCS = 10.0
 W_FOREIGN_CONTACT = 10.0
+W_WEB_REPORTS = 15.0
 W_REG_MISSING = 20.0
 W_NO_IDENTIFIERS = 20.0
 G_DOMAIN_PASS = 10.0
@@ -276,6 +280,13 @@ def calculate_risk_score(
         other_points += W_FOREIGN_CONTACT
         factors.append(f"Contact number with a non-Indian country code (+{W_FOREIGN_CONTACT:g}): {foreign_contact.get('details', '')}")
         reason("The contact number has a non-Indian country code on an offer that looks Indian", W_FOREIGN_CONTACT)
+    web = by_name.get("web_lookup", {})
+    web_points = 0.0
+    if web.get("status") == "fail":
+        web_points = W_WEB_REPORTS
+        other_points += web_points
+        factors.append(f"Web search reports (+{W_WEB_REPORTS:g}): {web.get('details', '')}")
+        reason("Web search results from other websites mention scams or complaints about this sender", W_WEB_REPORTS)
     community = by_name.get("community_reports", {})
     community_points = min(40.0, max(0.0, float(community.get("risk_points", community.get("score", 0)) or 0)))
     if community_points:
@@ -318,15 +329,16 @@ def calculate_risk_score(
 
     community_alone_crossed_high = (
         not has_payment
-        and community_points > 0
+        and community_points + web_points > 0
         and unbounded_score > 60
-        and unbounded_score - community_points <= 60
+        and unbounded_score - community_points - web_points <= 60
         and domain_status != "fail"
         and reg_status != "fail"
         and auth.get("status") != "fail"
     )
     if community_alone_crossed_high:
-        reason("Reports from other job seekers alone aren't enough to call this high risk", min(score, 60.0) - score)
+        reason("Reports and web search results alone aren't enough to call this high risk" if web_points
+               else "Reports from other job seekers alone aren't enough to call this high risk", min(score, 60.0) - score)
         score = min(score, 60.0)
         factors.append("Reported by other job seekers; not enough independent evidence to call this high risk.")
 

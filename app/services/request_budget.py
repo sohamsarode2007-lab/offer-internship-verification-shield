@@ -11,7 +11,7 @@ from typing import Dict
 
 from app.services.env_config import float_env
 
-DEFAULTS = {"web_risk": 3000.0, "link_visit": 6000.0}  # ~90,000 a month, under Web Risk's 100,000 free lookups
+DEFAULTS = {"web_risk": 3000.0, "link_visit": 6000.0, "web_search": 30.0}  # ~90,000 a month, under Web Risk's 100,000 free lookups
 _lock = threading.Lock()
 _state: Dict[str, Dict] = {}
 
