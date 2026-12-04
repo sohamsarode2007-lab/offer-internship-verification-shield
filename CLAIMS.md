@@ -419,6 +419,12 @@ been verified in this workspace.
   and a failed or skipped search leaves the row out. A pass only means the sender's own site appeared in results for the
   company name; it is not verification.
 
+- **Institution lookalike domains.** If the sender's domain is named like an institution in our table (its short name or
+  full name as a whole word, or one letter off a name of 5+ characters) but is not a domain recorded for it, the "Why" list
+  says so (+25). The table lists only institutions whose own website was read and dated (currently IIT Hyderabad only);
+  any other institution is not checked. A match on a listed domain only means the domain is in the table; it does not
+  say the email came from the institution.
+
 - **What it cannot catch (stated plainly).** A scam that copies a real company's registration number and uses a contact
   domain that is exactly that company's name, with a clean domain history, looks the same as a genuine offer to
   everything this tool can see, and can be rated "likely legitimate". The tool cannot tell who controls a domain. A

@@ -565,4 +565,8 @@ Status: **open** = not reviewed yet.
     hits from a search are noisy (name collisions, complaint pages about genuine employers), so the effect is capped,
     needs 2 different reporting sites, and links are shown for the person to read. The budget is 30 credits a day (15 checks,
     about 900 credits a month on the free 1,000), per process.
+65. **Institution matcher ships with one entry (open, needs your review).** `app/data/institutions.json` holds IIT
+    Hyderabad only, because it was the only site that could be opened in this session; the rest of the IITs, IIMs and NITs
+    must be added by reading each site (a Codex prompt for that was given to you). The +25 weight is a guess. The check
+    reads the sender's domain only; it does not look at institution names in the letter's body.
 

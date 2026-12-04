@@ -10,7 +10,7 @@ import { takeSharedText } from './share'
 const labelByCheck: Record<string, string> = {
   sender_authentication: 'Who sent it', domain_verification: 'Email domain',
   gstin_verification: 'Company registration', payment_detection: 'Payment request',
-  scam_text_patterns: 'Scam-chat wording', personal_data_request: 'Request for bank details, documents or secret codes', community_reports: 'Reports from other job seekers', foreign_contact_number: 'Contact number country code', web_lookup: 'Web search',
+  scam_text_patterns: 'Scam-chat wording', personal_data_request: 'Request for bank details, documents or secret codes', community_reports: 'Reports from other job seekers', foreign_contact_number: 'Contact number country code', web_lookup: 'Web search', institution_match: 'Institution domain',
 }
 const statusText: Record<CheckResult['status'], string> = {
   pass: 'Passed', fail: 'Failed', insufficient_information: 'Not enough information', not_applicable: 'Not applicable',

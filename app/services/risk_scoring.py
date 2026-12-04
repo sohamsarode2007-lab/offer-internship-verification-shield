@@ -31,6 +31,7 @@ Risk points (added):
        (app/services/personal_data_request.py)
   +10  Contact number with a non-Indian country code on an offer priced in rupees or naming an Indian company
        registration, when the text contains no Indian-format number (app/services/contact_number.py); never forces a band
+  +25  Sender domain named like a listed institution but not that institution's domain (app/services/institution_match.py)
   +15  Live web search (app/services/web_lookup.py): at least 2 other websites have results that mention scams or
        complaints together with the sender's domain or company name; together with community reports it is capped
        at 60 unless a payment demand or a failed domain, registration or sender check also applies
@@ -88,6 +89,7 @@ W_PERSONAL_BANK = 20.0
 W_PERSONAL_DOCS = 10.0
 W_FOREIGN_CONTACT = 10.0
 W_WEB_REPORTS = 15.0
+W_INSTITUTION_LOOKALIKE = 25.0
 W_REG_MISSING = 20.0
 W_NO_IDENTIFIERS = 20.0
 G_DOMAIN_PASS = 10.0
@@ -280,6 +282,11 @@ def calculate_risk_score(
         other_points += W_FOREIGN_CONTACT
         factors.append(f"Contact number with a non-Indian country code (+{W_FOREIGN_CONTACT:g}): {foreign_contact.get('details', '')}")
         reason("The contact number has a non-Indian country code on an offer that looks Indian", W_FOREIGN_CONTACT)
+    institution = by_name.get("institution_match", {})
+    if institution.get("status") == "fail":
+        other_points += W_INSTITUTION_LOOKALIKE
+        factors.append(f"Institution lookalike domain (+{W_INSTITUTION_LOOKALIKE:g}): {institution.get('details', '')}")
+        reason("The sender's domain is named like an institution but is not its domain", W_INSTITUTION_LOOKALIKE)
     web = by_name.get("web_lookup", {})
     web_points = 0.0
     if web.get("status") == "fail":
