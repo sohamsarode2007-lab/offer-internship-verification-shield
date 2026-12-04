@@ -390,6 +390,20 @@ been verified in this workspace.
   wording, not proof of a scam: some genuine employers ask for these before the start date. It can never produce high
   risk on its own; only a payment demand does that. Nothing from the text is stored.
 
+- **Contact number with a non-Indian country code.** If the text states an amount in rupees or contains a GSTIN, CIN,
+  LLPIN, PAN or Udyam number, and every phone number it gives starts with a country code other than +91 (no Indian
+  number appears anywhere), the "Why" list says so (+10). It is a pattern match on how numbers are written, with no
+  network call or carrier lookup, and it cannot tell a virtual number from a real one. Genuine employers sometimes list
+  overseas numbers, so it is a small warning and never forces a band. The number is not echoed or stored. When it does not
+  apply, the row is left out.
+
+- **Named employers and lookalike domains.** The sender-domain check knows a fixed list of employers and the domains
+  that each employer's own website uses (for example LTM, which LTIMindtree now uses, Persistent, Flipkart, Swiggy,
+  Paytm, Oracle). A contact domain that is that name plus extra words, or one letter away from it, fails the domain check.
+  The list holds website domains read from each company's own site; it does not record which address a company's
+  recruiters send from, and a company can recruit from a domain that is not listed, which this check would call a
+  lookalike. Employers not in the list are not checked.
+
 - **What it cannot catch (stated plainly).** A scam that copies a real company's registration number and uses a contact
   domain that is exactly that company's name, with a clean domain history, looks the same as a genuine offer to
   everything this tool can see, and can be rated "likely legitimate". The tool cannot tell who controls a domain. A

@@ -27,6 +27,7 @@ _BASE = {
     "sender_authentication": ("email_headers", "this offer only", "high"),
     "scam_text_patterns": ("offer_text", "this offer only", "medium"),
     "personal_data_request": ("offer_text", "this offer only", "medium"),
+    "foreign_contact_number": ("offer_text", "this offer only", "low"),
     "community_reports": ("community_reports", "consented reports up to now", "medium"),
 }
 

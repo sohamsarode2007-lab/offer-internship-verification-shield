@@ -144,6 +144,11 @@ The Emberlake test fixture stays `likely legitimate` only when the test-only
 company list is loaded; its companies are fictional and the
 result is not a claim of live MCA verification.
 
+## EC63-EC64: added with the foreign contact number check
+
+EC63 (a non-Indian number only, 50, manual review) and EC64 (an overseas head-office line next to an Indian number,
+the check stays silent) were derived by hand before running; both matched on the first run.
+
 ## Held-out rule
 
 These synthetic edge cases are regression checks only. Keep them out of training,
