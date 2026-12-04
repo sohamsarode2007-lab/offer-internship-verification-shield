@@ -11,7 +11,8 @@ from html.parser import HTMLParser
 import re
 from typing import Any, Dict, List, Optional
 
-from app.services.domain_verification import BRAND_OFFICIAL_DOMAINS, HOSTNAME_RE, registrable_domain
+from app.services.domain_verification import HOSTNAME_RE, registrable_domain
+from app.services.identity_tie import LEGAL_WORDS, _tokens as identity_tie_tokens
 from app.utils.email_domains import is_free_mailbox
 
 
@@ -125,6 +126,37 @@ def not_applicable() -> Dict[str, Any]:
     return _result("not_applicable", None, 0,
                    "Upload the original email (.eml) to check who sent it.")
 
+_DISPLAY_ADDRESS_RE = re.compile(r"[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)|(?:https?://|www\.)([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)", re.I)
+_ROLE_WORDS = {"recruiting", "recruitment", "recruiter", "recruiters", "hr", "careers", "career", "talent", "jobs",
+               "hiring", "team", "human", "resources", "acquisition", "staffing", "internship", "internships",
+               "campus", "placement", "office", "department", "official"}
+
+
+def _display_address_domains(display_name: str) -> List[str]:
+    found = []
+    for m in _DISPLAY_ADDRESS_RE.finditer(display_name):
+        host = (m.group(1) or m.group(2) or "").lower()
+        if HOSTNAME_RE.fullmatch(host):
+            found.append(registrable_domain(host)[0])
+    return found
+
+
+def _display_names_unmatched_organisation(display_name: str, domain: Optional[str], body_facts: Dict[str, Any]) -> bool:
+    words = re.findall(r"[a-z0-9]+", display_name.lower())
+    if not any(w in _ROLE_WORDS or w in LEGAL_WORDS for w in words):
+        return False
+    tokens = [w for w in words if w not in _ROLE_WORDS and w not in LEGAL_WORDS and len(w) >= 3]
+    if not tokens:
+        return False
+    label = re.sub(r"[^a-z0-9]", "", registrable_domain(domain)[1]) if domain else ""
+    if any(t in label for t in tokens):
+        return False
+    if domain and not is_free_mailbox(domain):
+        return True
+    company = body_facts.get("company_name")
+    company = company.get("value") if isinstance(company, dict) else company
+    return bool(company) and any(t in identity_tie_tokens(company) for t in tokens)
+
 
 def _auth_signature(header: str):
     spf = re.search(r"\bspf=(pass|fail|softfail|neutral|none|temperror|permerror)\b", header, re.I)
@@ -164,13 +196,14 @@ def verify_sender_authentication(parsed: Dict[str, Any], body_facts: Dict[str, A
             points += 25
             signals.append("Reply-To is a free-mailbox or unrelated domain (+25)")
 
-    display = (parsed.get("display_name") or "").lower()
-    brands = [brand for brand in BRAND_OFFICIAL_DOMAINS
-              if re.search(rf"(?<![a-z0-9]){re.escape(brand)}(?![a-z0-9])", display)]
     registered_from = registrable_domain(domain)[0] if domain else None
-    if any(not registered_from or registered_from not in BRAND_OFFICIAL_DOMAINS[brand] for brand in brands):
+    shown = _display_address_domains(parsed.get("display_name") or "")
+    if any(shown_domain != registered_from for shown_domain in shown):
         points += 25
-        signals.append("display name uses a protected brand outside its official domain (+25)")
+        signals.append("display name shows an address or website that is not the sender's domain (+25)")
+    elif not hard_auth_fail and _display_names_unmatched_organisation(parsed.get("display_name") or "", domain, body_facts):
+        points += 25
+        signals.append("display name names an organisation that the sender's domain does not match (+25)")
 
     sender_email_field = body_facts.get("sender_email")
     # URL-fallback sender_domain (where extract_facts sets sender_email.value=None) is a link in the letter, not a claimed sender address.
