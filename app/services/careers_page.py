@@ -10,7 +10,6 @@ rebinding), redirects are not followed, the body is size-capped, and
 nothing from the page is stored or shown beyond the fixed sentence.
 """
 import logging
-import os
 import urllib.parse
 from typing import Optional
 

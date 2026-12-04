@@ -24,7 +24,7 @@ import logging
 import os
 import re
 import urllib.request
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from app.services import request_budget
 from app.services.domain_verification import ALL_OFFICIAL_DOMAINS, HOSTNAME_RE, registrable_domain
