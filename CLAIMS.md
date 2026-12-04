@@ -404,6 +404,21 @@ been verified in this workspace.
   recruiters send from, and a company can recruit from a domain that is not listed, which this check would call a
   lookalike. Employers not in the list are not checked.
 
+- **Uploaded-email display name (no brand list).** In an uploaded .eml, +25 when the display name shows an email address
+  or website that is not the sender's domain, or when it names an organisation (it contains a word such as Recruiting,
+  HR, Careers or Pvt Ltd) that the sender's domain does not contain, either on a company domain or on a free mailbox
+  when the name matches the company in the letter. The organisation rule is skipped when authentication already failed,
+  so one spoof is not counted twice. A display name that is just a person's name never triggers it. It cannot recognise a
+  famous brand by itself: a scammer who sends from a domain containing the real company's name passes it.
+
+- **Live web search (Tavily).** When the operator has set a search key, each check looks up the sender's domain (and the
+  company name only when it carries a legal suffix such as Pvt Ltd) in a web search. If at least two other websites have
+  results that mention scams or complaints together with that domain or company name, the "Why" list says so (+15) and
+  shows up to three result links to read. Search results can be about a different business with a similar name, so this
+  never reports anyone as a fraud, never makes a result high risk on its own (with community reports it is capped at 60),
+  and a failed or skipped search leaves the row out. A pass only means the sender's own site appeared in results for the
+  company name; it is not verification.
+
 - **What it cannot catch (stated plainly).** A scam that copies a real company's registration number and uses a contact
   domain that is exactly that company's name, with a clean domain history, looks the same as a genuine offer to
   everything this tool can see, and can be rated "likely legitimate". The tool cannot tell who controls a domain. A

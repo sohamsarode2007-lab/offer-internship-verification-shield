@@ -131,6 +131,14 @@ consent covers that one check and is not remembered or stored.
   change between our address check and the visit (rebinding); a hardened egress proxy would be the next step.
   A lookup to Google is a transfer to a third party; keep the switch off if that is not acceptable for your deployment.
 
+## Live web search (on when TAVILY_API_KEY is set)
+
+Each check sends Tavily two search queries containing the sender's registrable domain and, only when the company name
+has a legal suffix (Pvt, Ltd, LLP, Inc), that name. Never sent: the offer text, a person's name, a phone number, an email
+address or a file. Free mailbox domains and known employers' domains are not searched. Results are not stored, cached or
+logged; the verdict is shown once and the stored result keeps only the check name, status and score. Tavily is a third
+party outside India; its retention and region terms were not found, so queries are assumed to be logged by it.
+
 ## Abuse resistance, matching, and disclosure
 
 - A signed, single-use `/analyze` report token expires after 24 hours. Before
