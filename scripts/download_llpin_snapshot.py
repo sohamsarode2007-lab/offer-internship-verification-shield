@@ -3,7 +3,6 @@
 import csv
 import io
 import urllib.request
-from pathlib import Path
 
 from app.services.llpin_snapshot import DEFAULT_PATH, RESOURCE_ID, SOURCE_URL
 
