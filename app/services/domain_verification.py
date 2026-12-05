@@ -352,10 +352,11 @@ def verify_domain(input_data: Union[Dict[str, Any], str, None]) -> Dict[str, Any
             details += (f" The Internet Archive's earliest saved copy of '{reg_domain}' is from {first_seen} "
                         "(informational only; it does not show who sent this offer).")
     cin = get_field_value(input_data, "cin") if isinstance(input_data, dict) else None
-    if careers_page.company_reference_found(reg_domain, claimed, cin):
+    careers = careers_page.evaluate(reg_domain, claimed, cin)
+    if careers["company_reference"]:
         details += (f" A page on '{reg_domain}' contains the claimed company name or CIN (informational only; "
                     "a copied or cloned page can contain the same text).")
-    elif careers_page.careers_page_found(reg_domain):
+    elif careers["careers_page"]:
         details += (f" '{reg_domain}' publishes a page that reads like a careers page (informational only; "
                     "anyone can publish one, so it does not show who sent this offer).")
     details += " Note: this checks the domain written in the text, not the actual sender."

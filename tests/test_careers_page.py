@@ -50,3 +50,22 @@ def test_non_public_address_is_never_contacted(monkeypatch):
     monkeypatch.setattr(safe_fetch.socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("10.0.0.5", 443))])
     monkeypatch.setattr(safe_fetch, "_connect", lambda *a, **k: pytest.fail("must not connect"))
     assert cp.careers_page_found("internal.example") is False
+
+
+def test_each_path_is_fetched_at_most_once(monkeypatch):
+    monkeypatch.setenv("CAREERS_PAGE_LOOKUPS", "1")
+    seen = []
+    monkeypatch.setattr(cp, "_open", lambda url: seen.append(url) or b"nothing relevant")
+    result = cp.evaluate("quillmere.example", "Quillmere Analytics Limited", "U74999DL2016PTC298345")
+    assert result == {"company_reference": False, "careers_page": False}
+    assert len(seen) == len(set(seen)) == len(cp.PATHS)
+
+
+def test_one_pass_reports_both_findings_and_stops_early(monkeypatch):
+    monkeypatch.setenv("CAREERS_PAGE_LOOKUPS", "1")
+    seen = []
+    pages = {"https://quillmere.example/": b"Quillmere Analytics Limited", "https://quillmere.example/careers": b"Open positions"}
+    monkeypatch.setattr(cp, "_open", lambda url: seen.append(url) or pages.get(url))
+    result = cp.evaluate("quillmere.example", "Quillmere Analytics Limited")
+    assert result == {"company_reference": True, "careers_page": True}
+    assert seen == ["https://quillmere.example/", "https://quillmere.example/careers"]

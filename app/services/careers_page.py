@@ -46,13 +46,17 @@ def _normalized(value: str) -> str:
     return " ".join(re.findall(r"[a-z0-9]+", value.casefold()))
 
 
-def company_reference_found(domain: str, company_name: str | None = None, cin: str | None = None) -> bool:
-    """Informational signal only; a cloned page can repeat any claimed name or number."""
+def evaluate(domain: str, company_name: str | None = None, cin: str | None = None) -> dict:
+    """Fetch each path at most once. Informational only; a cloned page can repeat any name, number or wording."""
+    result = {"company_reference": False, "careers_page": False}
     if not is_enabled() or not domain:
-        return False
+        return result
     name = _normalized(company_name or "")
+    name_usable = bool(name) and len(name.replace(" ", "")) >= 12
     cin_value = (cin or "").casefold()
     for path in PATHS:
+        if result["company_reference"] and result["careers_page"]:
+            break
         try:
             body = _open(f"https://{domain}{path}")
         except Exception as exc:
@@ -62,23 +66,16 @@ def company_reference_found(domain: str, company_name: str | None = None, cin: s
             continue
         page = body.decode("utf-8", errors="ignore").casefold()
         plain = _normalized(page)
-        if name and len(name.replace(" ", "")) >= 12 and name in plain:
-            return True
-        if cin_value and cin_value in page:
-            return True
-    return False
+        if (name_usable and name in plain) or (cin_value and cin_value in page):
+            result["company_reference"] = True
+        if path != PATHS[0] and any(k in plain for k in KEYWORDS):
+            result["careers_page"] = True
+    return result
+
+
+def company_reference_found(domain: str, company_name: str | None = None, cin: str | None = None) -> bool:
+    return evaluate(domain, company_name, cin)["company_reference"]
 
 
 def careers_page_found(domain: str) -> bool:
-    """Compatibility helper for callers that only need to know whether a careers page exists."""
-    if not is_enabled() or not domain:
-        return False
-    for path in PATHS[1:]:
-        try:
-            body = _open(f"https://{domain}{path}")
-        except Exception as exc:
-            logger.info("[CAREERS_PAGE] lookup unavailable: %s", type(exc).__name__)
-            continue
-        if body and any(k in _normalized(body.decode("utf-8", errors="ignore")) for k in KEYWORDS):
-            return True
-    return False
+    return evaluate(domain)["careers_page"]

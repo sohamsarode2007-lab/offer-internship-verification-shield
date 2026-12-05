@@ -413,8 +413,9 @@ def verify_gstin(facts: Dict[str, Any]) -> Dict[str, Any]:
     if cin:
         problems += _cin_problems(cin, claimed_company)
     if llpin:
-        problems += _llpin_problems(llpin)
-        if not _llpin_problems(llpin):
+        llpin_problems = _llpin_problems(llpin)
+        problems += llpin_problems
+        if not llpin_problems:
             snapshot = llpin_snapshot.lookup(llpin, claimed_company)
             if snapshot:
                 consistency_notes.append(snapshot["message"] + " " + llpin_snapshot.ATTRIBUTION)
