@@ -492,3 +492,8 @@ been verified in this workspace.
 - The public data-sources panel lists the institution domain table (oldest page-read date, entry count) and the LLP
   snapshot (date the file was saved on this machine, or that none is downloaded). Neither date says how current the
   underlying registry is, and the panel says an unlisted institution or an absent LLPIN is not judged either way.
+- Web search and link lookups run only when the person leaves the pre-ticked online-lookups box ticked for that check
+  (the `link_lookups` form field); the box names the service that receives data. A client that omits the field gets
+  neither lookup.
+- Community reports made under an earlier consent version are ignored when scoring.
+- A failed sender authentication read from an uploaded file is scored (+30) and described as reported and unverified.

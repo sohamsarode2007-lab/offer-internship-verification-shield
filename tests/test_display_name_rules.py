@@ -49,3 +49,12 @@ def test_the_organisation_rule_does_not_double_count_a_failed_authentication():
     both = check("Brightvale Recruiting", "imposter.example", auth="fail")["risk_points"]
     alone = check("Priya Sharma", "imposter.example", auth="fail")["risk_points"]
     assert both == alone
+
+
+def test_a_reported_authentication_failure_is_described_as_unverified():
+    from app.services import email_auth as ea
+    parsed = {"sender_domain": "acme.example", "display_name": "", "reply_domain": None,
+              "auth_headers": ["mx.example; spf=fail; dkim=fail header.d=acme.example; dmarc=fail"]}
+    out = ea.verify_sender_authentication(parsed, {})
+    assert out["status"] == "fail"
+    assert "not verified" in out["details"] and "as reported" in out["details"]
