@@ -558,7 +558,7 @@ Status: **open** = not reviewed yet.
     still a word list, but a stable one. The rules are my design from the research notes, with no published
     standard and untested thresholds. EC14 (an Amazon display name from an unrelated domain) still scores as before only
     because the display name matches none of the domain's letters.
-64. **Live web search is on by default when a key is set (open, needs your review and a lawyer's read).** The domain
+64. **Live web search is on by default when a key is set (owner reviewed 2026-12-05; see entry 74).** The domain
     and (with a legal suffix) the company name are sent to Tavily on every check without a click. Tavily's terms bar
     storing or caching its content and I found no stated processing region, query-retention terms or DPA text, so nothing
     from results is stored or logged and the free tier should be assumed to log queries. Weight +15 is a guess. Fraud
@@ -569,7 +569,7 @@ Status: **open** = not reviewed yet.
     institutions whose own sites could be opened and named them. The +25 weight is a guess. The check
     reads the sender's domain only; it does not look at institution names in the letter's body.
 
-66. **Every optional lookup is on by default (open, needs your review and a lawyer's read).** `LINK_LOOKUPS`,
+66. **Every optional lookup is on by default (owner reviewed 2026-12-05; see entry 74).** `LINK_LOOKUPS`,
     `INFRA_AGE_LOOKUPS`, `CAREERS_PAGE_LOOKUPS`, `WEB_LOOKUP` and `RDAP_LOOKUPS` are on unless set to 0, false, off or no, and the link
     consent box is pre-ticked. This was your instruction for a GitHub-only project run locally. Link lookups therefore send
     minimised links to Google Web Risk without a click unless the person unticks the box; a pre-ticked box is weaker
@@ -594,3 +594,9 @@ Status: **open** = not reviewed yet.
     dispute state, and the data is small), dropping the unused `offers` columns (a schema change for no user benefit),
     deleting the planning `.docx` files (yours to decide), and a spoken "Copied" notice (the result section is already a
     polite live region).
+
+74. **Legal review status (owner statement, 2026-12-05).** The owner reports that a lawyer looked at the project and had
+    no objection. No written opinion is in the repository and the scope of the review is not recorded, so this file
+    cannot say which points it covered. Entries 64 and 66 are marked reviewed on that basis. The wording in
+    `docs/PRIVACY_DESIGN.md` ("Honest limits and legal review") is unchanged. Add the lawyer's written opinion, or
+    its date and scope, here when available.
