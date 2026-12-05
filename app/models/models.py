@@ -24,7 +24,7 @@ class VerificationResult(Base):
     __tablename__ = "verification_results"
 
     id = Column(Integer, primary_key=True, index=True)
-    offer_id = Column(Integer, ForeignKey("offers.id", ondelete="CASCADE"), nullable=False)
+    offer_id = Column(Integer, ForeignKey("offers.id", ondelete="CASCADE"), nullable=False, index=True)
     overall_risk_score = Column(Float, nullable=False)
     completeness_percentage = Column(Float, nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now)
@@ -37,7 +37,7 @@ class CheckResult(Base):
     __tablename__ = "check_results"
 
     id = Column(Integer, primary_key=True, index=True)
-    verification_id = Column(Integer, ForeignKey("verification_results.id", ondelete="CASCADE"), nullable=False)
+    verification_id = Column(Integer, ForeignKey("verification_results.id", ondelete="CASCADE"), nullable=False, index=True)
     check_name = Column(String(100), nullable=False)
     status = Column(String(50), nullable=False)  # 'pass', 'fail', 'not_applicable', 'insufficient_information'
     score = Column(Float, nullable=True)
