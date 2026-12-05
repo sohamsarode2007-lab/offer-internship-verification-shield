@@ -146,6 +146,22 @@ def find_lookalike(host: str) -> Optional[str]:
     return None
 
 
+def classify_brand_domain(company_name: Optional[str], domain: Optional[str]) -> Tuple[str, Optional[str]]:
+    """Compare a recognized table label with its recorded domains; this is informational only."""
+    name = re.sub(r"[^a-z0-9]", "", (company_name or "").casefold())
+    if not name or not domain:
+        return "cannot_verify", None
+    aliases = {"tcs": "tataconsultancyservices", "hcl": "hcltechnologies",
+               "ltm": "ltimindtree", "pwc": "pricewaterhousecoopers"}
+    matches = [(brand, sites) for brand, sites in BRAND_OFFICIAL_DOMAINS.items()
+               if (len(brand) >= 4 and brand in name) or (aliases.get(brand) and aliases[brand] in name)]
+    if not matches:
+        return "cannot_verify", None
+    brand, sites = max(matches, key=lambda item: len(item[0]))
+    registrable = registrable_domain(domain)[0]
+    return ("listed_domain_match" if registrable in sites else "different_from_listed_domain", brand)
+
+
 def _txt_records(name: str) -> Tuple[Optional[List[str]], Optional[str]]:
     """Return (records, error). error is 'missing' or 'unavailable'."""
     try:
@@ -323,6 +339,11 @@ def verify_domain(input_data: Union[Dict[str, Any], str, None]) -> Dict[str, Any
 
     warnings = [c["explanation"] for c in (spf, dmarc, age) if c["status"] in ("warning", "unknown")]
     details = f"Claimed contact domain '{host}' exists and accepts email (MX present)."
+    tier, matched_brand = classify_brand_domain(claimed, reg_domain)
+    if tier == "listed_domain_match":
+        details += f" This matches a domain listed for {matched_brand} in the project's employer domain table (informational only)."
+    elif tier == "different_from_listed_domain":
+        details += f" This differs from the domain listed for {matched_brand} in the project's employer domain table (informational only; the table may be incomplete)."
     if warnings:
         details += " Warnings: " + " ".join(warnings)
     if age["status"] in ("warning", "unknown"):
@@ -330,7 +351,11 @@ def verify_domain(input_data: Union[Dict[str, Any], str, None]) -> Dict[str, Any
         if first_seen:
             details += (f" The Internet Archive's earliest saved copy of '{reg_domain}' is from {first_seen} "
                         "(informational only; it does not show who sent this offer).")
-    if careers_page.careers_page_found(reg_domain):
+    cin = get_field_value(input_data, "cin") if isinstance(input_data, dict) else None
+    if careers_page.company_reference_found(reg_domain, claimed, cin):
+        details += (f" A page on '{reg_domain}' contains the claimed company name or CIN (informational only; "
+                    "a copied or cloned page can contain the same text).")
+    elif careers_page.careers_page_found(reg_domain):
         details += (f" '{reg_domain}' publishes a page that reads like a careers page (informational only; "
                     "anyone can publish one, so it does not show who sent this offer).")
     details += " Note: this checks the domain written in the text, not the actual sender."

@@ -16,6 +16,19 @@ def test_found_when_page_reads_like_careers(monkeypatch):
     assert cp.careers_page_found("quillmere.example") is True
 
 
+def test_company_reference_requires_a_careers_page_and_full_name(monkeypatch):
+    monkeypatch.setenv("CAREERS_PAGE_LOOKUPS", "1")
+    monkeypatch.setattr(cp, "_open", lambda url: b"Careers at Quillmere Analytics Limited")
+    assert cp.company_reference_found("quillmere.example", "Quillmere Analytics Limited") is True
+    assert cp.company_reference_found("quillmere.example", "Quillmere") is False
+
+
+def test_cin_can_be_found_on_home_or_careers_page(monkeypatch):
+    monkeypatch.setenv("CAREERS_PAGE_LOOKUPS", "1")
+    monkeypatch.setattr(cp, "_open", lambda url: b"Careers, CIN: U74999DL2016PTC298345")
+    assert cp.company_reference_found("quillmere.example", cin="U74999DL2016PTC298345") is True
+
+
 def test_not_found_when_page_is_unrelated(monkeypatch):
     monkeypatch.setenv("CAREERS_PAGE_LOOKUPS", "1")
     monkeypatch.setattr(cp, "_open", lambda url: b"<h1>Welcome</h1> our shop")
