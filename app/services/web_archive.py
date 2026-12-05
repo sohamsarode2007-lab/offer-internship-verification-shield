@@ -10,13 +10,12 @@ domain check's format validation.
 """
 import json
 import logging
-import os
 import re
 import urllib.parse
 import urllib.request
 from typing import Optional
 
-from app.services.env_config import float_env
+from app.services.env_config import flag_on, float_env
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +26,7 @@ _TIMESTAMP_RE = re.compile(r"^(\d{4})(\d{2})\d{8}$")
 
 
 def is_enabled() -> bool:
-    return os.getenv("INFRA_AGE_LOOKUPS") == "1"
+    return flag_on("INFRA_AGE_LOOKUPS")
 
 
 def _open(url: str) -> bytes:

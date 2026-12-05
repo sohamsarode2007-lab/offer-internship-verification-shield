@@ -4,8 +4,8 @@ import pytest
 from app.services import careers_page as cp
 
 
-def test_off_by_default(monkeypatch):
-    monkeypatch.delenv("CAREERS_PAGE_LOOKUPS", raising=False)
+def test_nothing_is_fetched_when_switched_off(monkeypatch):
+    monkeypatch.setenv("CAREERS_PAGE_LOOKUPS", "0")
     monkeypatch.setattr(cp, "_open", lambda url: pytest.fail("must not fetch"))
     assert cp.careers_page_found("quillmere.example") is False
 

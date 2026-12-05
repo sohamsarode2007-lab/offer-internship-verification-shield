@@ -1,0 +1,7 @@
+{
+  "about": "Institution website domains read from each institution's own site. Add an entry only after opening the site and confirming the domain; set verified_on to the date you did.",
+  "institutions": [
+    {"key": "iith", "names": ["iit hyderabad", "indian institute of technology hyderabad"], "domains": ["iith.ac.in"],
+     "verified_on": "2026-12-04", "source": "https://www.iith.ac.in"}
+  ]
+}

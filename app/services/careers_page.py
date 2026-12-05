@@ -10,12 +10,11 @@ rebinding), redirects are not followed, the body is size-capped, and
 nothing from the page is stored or shown beyond the fixed sentence.
 """
 import logging
-import os
 import urllib.parse
 from typing import Optional
 
 from app.services import safe_fetch
-from app.services.env_config import float_env
+from app.services.env_config import flag_on, float_env
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +25,7 @@ KEYWORDS = ("careers", "open positions", "job openings", "internship", "apply no
 
 
 def is_enabled() -> bool:
-    return os.getenv("CAREERS_PAGE_LOOKUPS") == "1"
+    return flag_on("CAREERS_PAGE_LOOKUPS")
 
 
 def _open(url: str) -> Optional[bytes]:

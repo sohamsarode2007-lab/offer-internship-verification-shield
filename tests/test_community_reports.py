@@ -508,3 +508,38 @@ def test_telegram_handle_links_two_reports_to_a_wider_cluster(db):
     for n in range(2):
         store_linked(db, [upi], n % 2)
     assert cr.lookup_community(db, [handle], LINK_SIG)["risk_points"] == 15
+
+
+# --- Indian numbers written with spaces or hyphens ---------------------------------
+
+@pytest.mark.parametrize("text", [
+    "Call 9876543210 to confirm",
+    "Call +91 98765 43210 to confirm",
+    "Call 98765-43210 to confirm",
+    "WhatsApp +91-9876543210 now",
+    "Call 98 7654 3210 to confirm",
+    "Call 91 98765 43210 to confirm",
+])
+def test_phone_numbers_in_common_indian_formats_normalise_to_one_value(text):
+    found = [cr.normalize("phone", m.group(0)) for m in cr.PHONE_RE.finditer(text)]
+    assert found == ["+919876543210"]
+
+
+@pytest.mark.parametrize("text", [
+    "Stipend Rs 15,000 per month", "Reference 2026-12-04 and 12/04/2026", "Account 123456789012 IFSC",
+    "Batch 5 of 10, room 204", "Order 98765432 placed", "Call 5987654321 now",
+])
+def test_other_digit_runs_are_not_phone_numbers(text):
+    assert cr.PHONE_RE.search(text) is None
+
+
+def test_spaced_numbers_are_removed_from_stored_text():
+    out = cr.redact_text("Pay via phone +91 98765 43210 or 98765-43210 today")
+    assert "98765" not in out and out.count("<PHONE>") == 2
+
+
+def test_a_spaced_number_becomes_a_phone_indicator(monkeypatch):
+    monkeypatch.setenv("INDICATOR_PEPPER", "test-pepper")
+    kinds = [i["indicator_type"] if isinstance(i, dict) else i[0]
+             for i in cr.extract_indicators("Call +91 98765 43210 to confirm", None, {"status": "pass"})]
+    assert "phone" in kinds

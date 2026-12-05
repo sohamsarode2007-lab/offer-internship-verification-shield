@@ -212,6 +212,8 @@ def evaluate(cases, live=False, base_url="http://127.0.0.1:8000"):
                 scan_text = (ROOT / scan_text).read_text(encoding="utf-8", errors="ignore")
             domains.update(re.findall(r"[A-Za-z0-9.-]+\.example\b", scan_text.lower()))
         _mock_dns(domains)
+        for _flag in ("LINK_LOOKUPS", "INFRA_AGE_LOOKUPS", "CAREERS_PAGE_LOOKUPS", "WEB_LOOKUP"):
+            os.environ[_flag] = "0"
         # Cases flagged registry_fixture=true run against the test-only company list.
         # Every other case sees no registry at all.
         if any(case.get("registry_fixture", "").lower() == "true" for case in cases):

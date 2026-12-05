@@ -40,8 +40,8 @@ def test_network_failure_returns_none(archive, failure):
     assert web_archive.first_capture_month("emberlake.example") is None
 
 
-def test_disabled_by_default_makes_no_request(monkeypatch, archive):
-    monkeypatch.delenv("INFRA_AGE_LOOKUPS")
+def test_switched_off_makes_no_request(monkeypatch, archive):
+    monkeypatch.setenv("INFRA_AGE_LOOKUPS", "0")
     archive([["timestamp"], ["20190305123456"]])
     assert web_archive.first_capture_month("emberlake.example") is None
     assert archive.calls == []

@@ -27,7 +27,7 @@ import urllib.request
 from typing import Any, Dict, List, Optional
 
 from app.services import domain_verification, request_budget, safe_fetch, url_evidence
-from app.services.env_config import float_env
+from app.services.env_config import flag_on, float_env
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,7 @@ _PII_PATH_RE = re.compile(r"@|\d{8,}|%40", re.I)
 
 
 def is_enabled() -> bool:
-    return os.getenv("LINK_LOOKUPS") == "1"
+    return flag_on("LINK_LOOKUPS")
 
 
 def minimise(raw: str) -> Optional[str]:

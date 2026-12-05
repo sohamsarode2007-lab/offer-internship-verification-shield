@@ -84,18 +84,18 @@ describe('link lookup consent', () => {
     await home(false)
     expect(screen.queryByRole('checkbox')).toBeNull()
   })
-  it('is unchecked by default and sends nothing extra when left unchecked', async () => {
+  it('is checked by default and sends the flag', async () => {
     const user = await home(true)
     const box = await screen.findByRole('checkbox')
-    expect((box as HTMLInputElement).checked).toBe(false)
+    expect((box as HTMLInputElement).checked).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Check offer' }))
-    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer https://x.example/a', null)
+    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer https://x.example/a', null, true)
   })
-  it('sends the flag only after the person ticks the box', async () => {
+  it('sends nothing extra after the person unticks the box', async () => {
     const user = await home(true)
     await user.click(await screen.findByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Check offer' }))
-    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer https://x.example/a', null, true)
+    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer https://x.example/a', null)
   })
 })
 

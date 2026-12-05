@@ -16,6 +16,7 @@ from app.services.check_types import CheckDict
 from app.services import (
     community_reports,
     contact_number,
+    institution_match,
     web_lookup,
     domain_verification,
     email_auth,
@@ -148,6 +149,9 @@ def run_checks(db: Session, submission: Submission) -> Analysis:
         check_dicts.append(foreign_contact_check)
     if web_check:
         check_dicts.append(web_check)
+    institution_check = institution_match.check_domain((auth_facts.get("sender_domain") or {}).get("value"))
+    if institution_check:
+        check_dicts.append(institution_check)
     scoring = risk_scoring.calculate_risk_score(check_dicts, facts=facts)
     return Analysis(facts=facts, check_dicts=check_dicts, scoring=scoring, report_indicators=report_indicators,
                     signature=signature, gstin_check=gstin_check)

@@ -28,6 +28,7 @@ _BASE = {
     "scam_text_patterns": ("offer_text", "this offer only", "medium"),
     "personal_data_request": ("offer_text", "this offer only", "medium"),
     "foreign_contact_number": ("offer_text", "this offer only", "low"),
+    "institution_match": ("institution_domain_table", "table read 2026-12-04", "medium"),
     "web_lookup": ("web_search", "live web search", "low"),
     "community_reports": ("community_reports", "consented reports up to now", "medium"),
 }

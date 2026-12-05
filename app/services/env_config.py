@@ -2,6 +2,12 @@
 import os
 
 
+def flag_on(name: str, default: bool = True) -> bool:
+    """Switch that is on unless set to 0, false, off or no."""
+    raw = os.getenv(name)
+    return default if raw is None else raw.strip().lower() not in ("0", "false", "off", "no", "")
+
+
 def float_env(name: str, default: float, low: float, high: float) -> float:
     """Float from the environment, clamped to [low, high]; the default when unset or not a number."""
     raw = os.getenv(name, "").strip()
