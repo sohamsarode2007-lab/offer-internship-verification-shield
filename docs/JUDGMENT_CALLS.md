@@ -586,3 +586,11 @@ Status: **open** = not reviewed yet.
 71. **Eval and weight sensitivity are lookup-free (open, needs owner review).** These local deterministic rule checks turn off link, infrastructure-age, careers, web-search, and RDAP lookups and clear the data.gov.in, Web Risk, and Tavily keys. Domain DNS and age are replaced by local mocks. The regular app defaults remain unchanged.
 
 72. **Known employer domain tiers remain table-backed (open, needs owner review).** The code does not query Wikidata or use a Wikidata snapshot. Wikidata's P856 official-website property is CC0 structured data, but it does not itself prove which domain sends recruitment email and no reviewed local snapshot is present. The registry lookups used here do not return a company website field. Tavily search is a live third-party source and sends a company/domain query; a search hit is not domain ownership evidence. The app therefore labels only a match or difference against the existing 42-key table, and calls all other cases unverifiable. References: https://www.wikidata.org/wiki/Property:P856 and https://www.wikidata.org/wiki/Wikidata:Licensing.
+
+73. **Audit findings not acted on (open, needs your review).** From an outside audit: the report dialog's three `report-title`
+    ids are in mutually exclusive branches, so only one is in the page at a time; the withdraw and dispute inputs sit inside
+    their `<label>` elements, which labels them; the insufficient-evidence bar has a platinum outline, so it is visible.
+    Not built: composite database indexes and a SQL rewrite of `top_senders` (the sender rule needs per-report dates and
+    dispute state, and the data is small), dropping the unused `offers` columns (a schema change for no user benefit),
+    deleting the planning `.docx` files (yours to decide), and a spoken "Copied" notice (the result section is already a
+    polite live region).
