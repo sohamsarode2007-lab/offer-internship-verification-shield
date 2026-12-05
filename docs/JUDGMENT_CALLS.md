@@ -600,3 +600,11 @@ Status: **open** = not reviewed yet.
     cannot say which points it covered. Entries 64 and 66 are marked reviewed on that basis. The wording in
     `docs/PRIVACY_DESIGN.md` ("Honest limits and legal review") is unchanged. Add the lawyer's written opinion, or
     its date and scope, here when available.
+
+75. **Research suggestions: what was built and what was not (open, needs your review).** Built: the data-sources panel now
+    covers the institution table and LLP snapshot with dates and coverage limits, the per-check freshness text no longer
+    carries a hand-typed date, and the README says no accuracy rate is claimed. Already present: per-check source,
+    freshness and confidence, and per-evidence next steps in the checklist. Not built: a human review queue before
+    reports become public (public output is already limited to aggregate thresholds; a queue needs new storage and a
+    reviewer), and links to employers' own offer checkers (a hand-kept table of URLs, which this project is moving
+    away from; the URLs were not opened here). Revisit if a reviewer or a verified employer list becomes available.

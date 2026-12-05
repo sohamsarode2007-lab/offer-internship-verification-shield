@@ -487,3 +487,6 @@ been verified in this workspace.
   says reports are wanted within 30 days (the page's own wording) and that Chakshu does not recover money. What happens to a
   report is not stated on the page, so the app says nothing about outcomes.
 
+- The public data-sources panel lists the institution domain table (oldest page-read date, entry count) and the LLP
+  snapshot (date the file was saved on this machine, or that none is downloaded). Neither date says how current the
+  underlying registry is, and the panel says an unlisted institution or an absent LLPIN is not judged either way.
