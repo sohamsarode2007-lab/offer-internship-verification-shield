@@ -112,7 +112,7 @@ def test_links_are_checked_in_parallel_under_one_deadline(monkeypatch):
     started = time.monotonic()
     out = ll.build_link_checks(" ".join(f"https://s{i}.example/a" for i in range(3)), consent=True)
     assert time.monotonic() - started < 3.5          # three 5 s visits did not add up to 15 s
-    assert out == {"notes": [], "threat_listed": False}
+    assert out == {"notes": [], "threat_listed": False, "checked": True}
 
 
 def test_visits_stop_when_the_daily_visit_budget_is_spent(monkeypatch):

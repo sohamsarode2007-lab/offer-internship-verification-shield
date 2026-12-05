@@ -6,12 +6,25 @@ detection. It does not use a production ML model.
 
 ## Local setup
 
-Copy `.env.example` to `.env`, configure the database values, then start the API:
+### Windows quick start
 
 ```powershell
+git clone --branch main https://github.com/sohamsarode2007-lab/offer-internship-verification-shield.git
+cd offer-internship-verification-shield
 Copy-Item .env.example .env
-docker compose up --build
+powershell -ExecutionPolicy Bypass -File scripts/run_local.ps1
 ```
+
+The script creates a Python 3.11 virtual environment, installs backend and frontend dependencies, applies and checks
+database migrations, writes fictional demo files, starts the backend and frontend, and opens the app at
+`http://localhost:5173`. SQLite is used locally unless `DATABASE_URL` is set. Optional Tavily, Google Web Risk, and
+data.gov.in API keys are blank in `.env.example`; the related check reports when it cannot run. Optional network checks
+are on by default and can be switched off individually by setting their flag to `0`. The LLP snapshot is downloaded
+separately with `python -m scripts.download_llpin_snapshot`; its CSV stays local and git-ignored.
+
+The demo files are in `data/demo/` and use fictional companies and reserved `.example` domains. They are samples to
+upload manually, not preloaded database records. Stop the frontend with Ctrl+C; stop the backend process printed by the
+script when the demo is finished.
 
 The API accepts text or PDF/image/email (`.eml`) uploads at `POST /analyze`.
 OCR uploads need Tesseract; scanned PDFs also need Poppler. The CI workflow installs both.

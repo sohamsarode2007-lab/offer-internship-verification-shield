@@ -19,6 +19,11 @@ from app.services import risk_scoring  # noqa: E402
 
 WEIGHTS = [n for n in dir(risk_scoring) if n.startswith("W_") and isinstance(getattr(risk_scoring, n), float)]
 
+for _flag in ("LINK_LOOKUPS", "INFRA_AGE_LOOKUPS", "CAREERS_PAGE_LOOKUPS", "WEB_LOOKUP", "RDAP_LOOKUPS"):
+    os.environ[_flag] = "0"
+for _key in ("DATA_GOV_IN_API_KEY", "WEB_RISK_API_KEY", "TAVILY_API_KEY"):
+    os.environ[_key] = ""
+
 
 def bands():
     with contextlib.redirect_stdout(io.StringIO()):

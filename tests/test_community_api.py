@@ -1,7 +1,7 @@
 from app.services import community_reports
 
 
-OFFER = ("To: student@example.net\nDear Student\nCandidate phone: +91 9876543210\n"
+OFFER = ("To: student@candidate.example\nDear Student\nCandidate phone: +91 9876543210\n"
          "Acme Recruiting\nPay processing fee Rs 500 to rky.verma@ybl. "
          "Contact HR at hr@acme.example or WhatsApp +91 9123456789.")
 
@@ -16,7 +16,7 @@ def test_analyze_preview_report_selection_and_withdrawal_flow(api_client, monkey
     assert preview
     labels = [x["masked"] for x in preview]
     assert "rky.ver•••@ybl" in labels
-    assert all("student@example.net" not in value and "9876543210" not in value for value in labels)
+    assert all("student@candidate.example" not in value and "9876543210" not in value for value in labels)
 
     selected = [x["id"] for x in preview if x["indicator_type"] == "upi"]
     report = api_client.post("/report", json={"report_token": result["report_token"],
