@@ -40,3 +40,20 @@ def test_no_values_or_offer_text_in_the_record():
 def test_api_returns_one_record_per_check(api_client):
     body = api_client.post("/analyze", data={"text": "A small remote internship is available."}).json()
     assert [m["check_name"] for m in body["evidence_meta"]] == [c["check_name"] for c in body["checks"]]
+
+
+def test_every_known_check_states_what_it_does_not_establish():
+    from app.services import evidence_meta as em
+    assert set(em._BASE) <= set(em._LIMITS)
+    for name in em._BASE:
+        assert one(name, "pass")["limits"] == em._LIMITS[name] and len(em._LIMITS[name]) > 40
+
+
+def test_unknown_check_name_gets_the_generic_limit():
+    assert "does not prove" in one("some_new_check", "pass")["limits"]
+
+
+def test_limits_never_claim_proof():
+    from app.services import evidence_meta as em
+    for text in em._LIMITS.values():
+        assert "proves" not in text.lower() and "guarantee" not in text.lower()

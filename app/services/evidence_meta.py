@@ -34,6 +34,21 @@ _BASE = {
 }
 
 
+_LIMITS = {
+    "domain_verification": "Says how the sender's domain looks (age, mail setup, lookalikes). It does not show that the sender works for the company.",
+    "gstin_verification": "Says whether the registration numbers are well formed and match a local snapshot. A match does not show that this recruiter or offer is genuine, and a missing record does not show fraud.",
+    "payment_detection": "Finds wording that asks for money. It does not show that anyone paid or that the offer is fake in every other respect.",
+    "sender_authentication": "Reads headers written in the file you uploaded, which can be edited. A pass is not proof of who sent it.",
+    "scam_text_patterns": "Matches wording seen in scam offers. Honest offers can contain the same words.",
+    "personal_data_request": "Finds requests for sensitive details. It cannot tell whether the request is justified.",
+    "foreign_contact_number": "Notes a non-Indian calling code in an offer that otherwise looks domestic. Real recruiters can work abroad.",
+    "institution_match": "Compares the sender's domain with a short hand-checked table. A domain not in the table is not judged.",
+    "web_lookup": "Looks for other websites reporting this domain or company. Few results do not mean it is safe, and a hit is not proof.",
+    "community_reports": "Counts consented reports that share an identifier. No match means no one has reported it here, not that it is safe.",
+}
+_DEFAULT_LIMIT = "Shows what this check saw in this offer only; it does not prove the offer is genuine or fake."
+
+
 def build_evidence_meta(checks: List[Dict[str, Any]], now: datetime | None = None) -> List[Dict[str, Any]]:
     stamp = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
     out = []
@@ -49,5 +64,5 @@ def build_evidence_meta(checks: List[Dict[str, Any]], now: datetime | None = Non
         elif status not in ("pass", "fail"):
             affects = "context"
         out.append({"check_name": name, "source": source, "affects": affects, "confidence": confidence,
-                    "freshness": freshness, "rule_version": SCORING_MODEL, "checked_at": stamp})
+                    "freshness": freshness, "limits": _LIMITS.get(name, _DEFAULT_LIMIT), "rule_version": SCORING_MODEL, "checked_at": stamp})
     return out
