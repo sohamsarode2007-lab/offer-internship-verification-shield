@@ -44,5 +44,9 @@ def test_the_fail_adds_25_and_a_pass_adds_nothing():
 def test_the_shipped_table_entries_are_complete():
     import importlib
     importlib.reload(im)
-    for inst in im._table():
+    entries = im._table()
+    domains = [domain for inst in entries for domain in inst["domains"]]
+    assert len(domains) == len(set(domains))
+    for inst in entries:
+        assert len(inst["key"]) >= 3
         assert inst["domains"] and inst["names"] and inst["verified_on"] and inst["source"].startswith("https://")
