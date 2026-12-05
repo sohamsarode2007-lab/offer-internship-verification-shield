@@ -210,7 +210,10 @@ describe('analysis result', () => {
   })
 
   it.each(['high risk', 'insufficient evidence, verify manually'])('links to the national cyber crime portal for %s', async band => {
-    await showResult(payload({ risk_band: band, next_steps: ['Do not pay.'] }))
+    await showResult(payload({ risk_band: band, next_steps: ['Use the safety steps below.'], safety_actions: [
+      { id: 'report', title: 'If you have lost money or shared details', urgent: true,
+        steps: ['Contact your bank immediately.'], helpline: '1930', url: 'https://cybercrime.gov.in/' },
+    ] }))
     const link = screen.getByRole('link', { name: 'National Cyber Crime Reporting Portal' })
     expect(link).toHaveAttribute('href', 'https://cybercrime.gov.in/')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
@@ -411,18 +414,19 @@ describe('add evidence and check again', () => {
   })
 
   describe('safety actions', () => {
-    const report = { id: 'report', title: 'If you have lost money or shared details', steps: ['Call 1930 straight away.'], urgent: true, helpline: '1930', url: 'https://cybercrime.gov.in/' }
+    const report = { id: 'report', title: 'If you have lost money or shared details', steps: ['Contact your bank immediately.'], urgent: true, helpline: '1930', url: 'https://cybercrime.gov.in/' }
     it('shows nothing when there are no safety actions', async () => {
       await showResult(payload({ safety_actions: [] }))
       expect(screen.queryByRole('heading', { name: 'Protect yourself now' })).toBeNull()
     })
     it('shows the steps, a call link and the portal link', async () => {
       await showResult(payload({ safety_actions: [report] }))
-      expect(screen.getByText('Call 1930 straight away.')).toBeTruthy()
+      expect(screen.getByText('Contact your bank immediately.')).toBeTruthy()
       expect(screen.getByRole('link', { name: 'Call 1930' }).getAttribute('href')).toBe('tel:1930')
       const portal = screen.getAllByRole('link', { name: 'National Cyber Crime Reporting Portal' }).find(l => l.closest('[aria-label="Safety steps"]'))
       expect(portal?.getAttribute('href')).toBe('https://cybercrime.gov.in/')
       expect(portal?.getAttribute('rel')).toContain('noopener')
+      expect(screen.getAllByRole('link', { name: 'National Cyber Crime Reporting Portal' })).toHaveLength(1)
     })
   })
 

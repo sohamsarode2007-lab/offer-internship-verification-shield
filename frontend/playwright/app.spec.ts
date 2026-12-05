@@ -15,6 +15,11 @@ test('check an offer, report it, withdraw, dispute, and public pages', async ({ 
   await page.getByRole('button', { name: 'Check offer' }).click()
   await expect(page.getByRole('heading', { name: 'High risk', exact: true })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Report it to the police' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'National Cyber Crime Reporting Portal' })).toHaveCount(1)
+  const dialCaptionFits = await page.getByText('Rule-based score, not a probability.').evaluate(el =>
+    el.scrollWidth <= el.clientWidth && getComputedStyle(el).whiteSpace === 'nowrap')
+  expect(dialCaptionFits).toBe(true)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
   await page.getByRole('button', { name: 'Share a suspected scam' }).click()
   const dialog = page.getByRole('dialog')
@@ -62,6 +67,22 @@ test('an .eml mixed with other files is explained before anything is sent', asyn
     { name: 'b.txt', mimeType: 'text/plain', buffer: Buffer.from('hello') },
   ])
   await expect(page.getByText(/must be uploaded on its own/)).toBeVisible()
+})
+
+test('adding evidence sends the combined offer and keeps a payment demand high risk', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Paste offer text').fill(SCAM)
+  await page.getByRole('button', { name: 'Check offer' }).click()
+  await expect(page.getByRole('heading', { name: 'High risk', exact: true })).toBeVisible()
+  const additional = 'The employer name is Quillmere Labs.'
+  const recheck = page.waitForRequest(request => request.url().endsWith('/analyze') && request.method() === 'POST')
+  await page.getByLabel('More details to add').fill(additional)
+  await page.getByRole('button', { name: 'Check again with this' }).click()
+  const request = await recheck
+  const postData = request.postData()?.replace(/\r\n/g, '\n') ?? ''
+  expect(postData).toContain(SCAM)
+  expect(postData).toContain(additional)
+  await expect(page.getByRole('heading', { name: 'High risk', exact: true })).toBeVisible()
 })
 
 test('security headers are sent by the app server', async ({ request }) => {

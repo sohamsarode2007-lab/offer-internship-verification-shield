@@ -59,11 +59,13 @@ def test_location_note_grammar():
     assert "these locations consistent" not in note
 
 
-def test_high_risk_next_steps_name_1930_and_cybercrime_portal(api_client):
+def test_high_risk_recovery_advice_is_in_the_safety_actions(api_client):
     body = api_client.post("/analyze", data={"text": "Selected. Pay registration fee Rs 499 to confirm."}).json()
     assert body["risk_band"] == "high risk"
-    assert ("If you've already paid, call the National Cyber Crime Helpline 1930 immediately and report at "
-            "cybercrime.gov.in.") in body["next_steps"]
+    report_action = next(a for a in body["safety_actions"] if a["id"] == "report")
+    assert report_action["helpline"] == "1930"
+    assert report_action["url"] == "https://cybercrime.gov.in/"
+    assert all("1930" not in step and "cybercrime.gov.in" not in step for step in body["next_steps"])
     assert not ENGINE_WORDS.search(body["complaint_summary"])
 
 

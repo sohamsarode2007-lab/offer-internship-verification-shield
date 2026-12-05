@@ -18,8 +18,6 @@ _REPORT = {
     "label": "Report it",
     "steps": [
         "If money has already left your account, contact your bank or payment app immediately and ask what hold or reversal options are available.",
-        "Then call 1930 straight away (the sooner, the better the chance of a hold).",
-        "Then file a complaint on the National Cyber Crime Reporting Portal (cybercrime.gov.in).",
         "Keep screenshots of the offer, the sender's address, payment details and any receipts. Do not delete the chat.",
     ],
 }

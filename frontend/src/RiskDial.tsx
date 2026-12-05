@@ -28,6 +28,6 @@ export function RiskDial({ score, band }: { score: number; band: string }) {
       <text x="14" y="114" fontSize="10" fill="currentColor">0</text>
       <text x="176" y="114" fontSize="10" fill="currentColor">100</text>
     </svg>
-    <figcaption style={{ fontSize: 12, opacity: 0.8 }}>Rule-based indicator, not a probability. Marks: 0–30, 31–60, 61 and above.</figcaption>
+    <figcaption style={{ fontSize: 12, opacity: 0.8, whiteSpace: 'nowrap' }}>Rule-based score, not a probability.</figcaption>
   </figure>
 }
