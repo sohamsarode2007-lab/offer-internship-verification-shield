@@ -543,3 +543,19 @@ def test_a_spaced_number_becomes_a_phone_indicator(monkeypatch):
     kinds = [i["indicator_type"] if isinstance(i, dict) else i[0]
              for i in cr.extract_indicators("Call +91 98765 43210 to confirm", None, {"status": "pass"})]
     assert "phone" in kinds
+
+
+def test_a_lookup_refreshes_last_seen_only_when_it_is_over_a_day_old(db, monkeypatch):
+    monkeypatch.setenv("INDICATOR_PEPPER", "test-secret-pepper")
+    monkeypatch.setenv("INDICATOR_KEY_VERSION", "7")
+    upi = candidate()
+    for n in range(3):
+        store_linked(db, [upi], n * 2)
+    fresh = cr._utcnow() - timedelta(hours=2)
+    db.query(cr.CommunityReport).update({"last_seen_at": fresh}); db.commit()
+    cr.lookup_community(db, [upi], LINK_SIG)
+    assert {r.last_seen_at.replace(tzinfo=None) for r in db.query(cr.CommunityReport)} == {fresh.replace(tzinfo=None)}
+    old = cr._utcnow() - timedelta(days=3)
+    db.query(cr.CommunityReport).update({"last_seen_at": old}); db.commit()
+    cr.lookup_community(db, [upi], LINK_SIG)
+    assert all(r.last_seen_at.replace(tzinfo=None) > old.replace(tzinfo=None) for r in db.query(cr.CommunityReport))

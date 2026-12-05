@@ -32,6 +32,7 @@ LINKED_POINTS = 15
 MAX_ACTIVE_DISPUTES_PER_EMAIL = 3
 MAX_ACTIVE_DISPUTES_PER_INDICATOR = 5
 MINHASH_SIZE = 128
+LAST_SEEN_REFRESH_HOURS = 24
 BAND_SIZE = 8
 TELEGRAM_LINK_RE = re.compile(r"(?<![\w.-])(?:https?://)?(?:t\.me|telegram\.me)/(?!joinchat\b|\+)([A-Za-z][A-Za-z0-9_]{4,31})\b", re.I)
 TELEGRAM_HANDLE_RE = re.compile(r"(?<![\w@.])@([A-Za-z][A-Za-z0-9_]{4,31})\b")
@@ -405,12 +406,15 @@ def lookup_community(db: Session, indicators: list[dict], signature: list[int]):
         if LINK_MIN_SEED_REPORTS <= count < 3 and _campaign_linked(db, reports, item["indicator_type"], digests, now):
             indicator_bucket_points = max(indicator_bucket_points, LINKED_POINTS)
             notes.append(f"This {item['indicator_type']} appears in reports linked to a wider set of reports.")
-        db.query(CommunityReport).filter(CommunityReport.id.in_(reports)).update(
+        touched_before = now - timedelta(hours=LAST_SEEN_REFRESH_HOURS)
+        db.query(CommunityReport).filter(CommunityReport.id.in_(reports),
+                                         CommunityReport.last_seen_at < touched_before).update(
             {"last_seen_at": now}, synchronize_session=False)
         db.query(CommunityIndicator).filter(
             CommunityIndicator.report_id.in_(reports),
             CommunityIndicator.indicator_type == item["indicator_type"],
             CommunityIndicator.digest.in_(digests),
+            CommunityIndicator.last_seen_at < touched_before,
         ).update({"last_seen_at": now}, synchronize_session=False)
 
     bands = _signature_bands(signature)
