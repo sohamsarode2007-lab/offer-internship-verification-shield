@@ -30,6 +30,7 @@ frontend/tsconfig.tsbuildinfo
 
 # run_demo.bat state (demo DB, synthetic registry, demo pepper)
 data/demo/
+data/llpin_snapshot.csv
 
 # Scraper output awaiting human review
 advisory_candidates.json

@@ -73,7 +73,7 @@ function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitt
         </div>
       </div>
       {linkOffer && <label className={styles.consent}><input type="checkbox" checked={linkConsent} onChange={e => setLinkConsent(e.target.checked)} disabled={busy}/><span>{LINK_CONSENT_TEXT}</span></label>}
-      <div className={styles.submitLine}><button type="submit" disabled={busy}>{busy ? 'Checking…' : 'Check offer'}</button><p>We don’t store your offer or your personal details. Only the result is kept.</p></div>
+      <div className={styles.submitLine}><button type="submit" disabled={busy} aria-busy={busy}>{busy ? <>Checking<span className={styles.checkingDots} aria-hidden="true">•••</span></> : 'Check offer'}</button><p>We don’t store your offer or your personal details. Only the result is kept.</p></div>
       {error && <p className={styles.error} role="alert">{error}</p>}
     </form>
   </section>
@@ -85,7 +85,7 @@ const sourceText: Record<string, string> = {
 }
 const affectsText: Record<string, string> = { score: 'affects the score', safety_floor: 'forces high risk', context: 'no score effect' }
 
-function EvidenceLedger({ checks, meta = [] }: { checks: CheckResult[]; meta?: NonNullable<AnalyzeResponse['evidence_meta']> }) {
+function EvidenceLedger({ checks, meta = [], checklist = [] }: { checks: CheckResult[]; meta?: NonNullable<AnalyzeResponse['evidence_meta']>; checklist?: NonNullable<AnalyzeResponse['evidence_checklist']> }) {
   return <section className={styles.ledgerSection}><h2>Evidence</h2><div className={styles.ledgerWrap}><table className={styles.ledger} aria-label="Evidence"><thead><tr><th scope="col">Check</th><th scope="col">Result</th></tr></thead><tbody>{checks.map((check, index) => {
     const details = check.details ?? ''
     const m = meta.find(item => item.check_name === check.check_name)
@@ -93,7 +93,7 @@ function EvidenceLedger({ checks, meta = [] }: { checks: CheckResult[]; meta?: N
       <th scope="row">{labelByCheck[check.check_name] ?? check.check_name.replaceAll('_', ' ')}</th>
       <td><span className={styles.status}><span aria-hidden="true">{statusGlyph[check.status]}</span> {check.check_name === 'community_reports' && check.status === 'pass' ? 'No matching reports' : statusText[check.status]}</span>{m && <span className={styles.sourceNote}>Source: {sourceText[m.source] ?? m.source} · {affectsText[m.affects] ?? m.affects} · confidence: {m.confidence === 'none' ? 'not enough to tell' : m.confidence}</span>}{details && <details className={styles.details}><summary>Details</summary><p>{details}</p></details>}</td>
     </tr>
-  })}</tbody></table></div></section>
+  })}</tbody></table></div>{checklist.length > 0 && <><h3>What information was available</h3><ul className={styles.evidenceChecklist}>{checklist.map(item => <li key={item.id}><strong>{item.title}: {item.status === 'present' ? 'Present' : item.status === 'missing' ? 'Missing' : 'Could not be checked'}</strong><span>{item.advice}</span></li>)}</ul></>}</section>
 }
 
 function downloadReport(result: AnalyzeResponse) {
@@ -174,7 +174,10 @@ function WhyList({ result }: { result: AnalyzeResponse }) {
 }
 
 function AddEvidence({ result, input, onResult }: { result: AnalyzeResponse; input: Submitted; onResult: (result: AnalyzeResponse, input: Submitted) => void }) {
-  const hints = result.evidence_hints ?? []
+  const checklist = result.evidence_checklist ?? []
+  const hints = result.evidence_hints?.length ? result.evidence_hints : checklist
+    .filter(item => item.status !== 'present')
+    .map(item => ({ id: item.id, title: item.title, why: item.advice, how: `Add ${item.title.toLowerCase()} to strengthen this check.` }))
   const [extra, setExtra] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
@@ -185,7 +188,13 @@ function AddEvidence({ result, input, onResult }: { result: AnalyzeResponse; inp
   async function recheck(event: FormEvent) {
     event.preventDefault(); setError('')
     if (!extra.trim() && !file) { setError('Add some text or choose a file first.'); return }
-    const next = { text: [input.text, extra.trim()].filter(Boolean).join('\n\n'), file: file ?? input.file }
+  const priorFiles = input.file ? (Array.isArray(input.file) ? input.file : [input.file]) : []
+  const nextFiles = file ? [...priorFiles, file] : priorFiles
+  if (nextFiles.length > 5 || nextFiles.some(f => f.name.toLowerCase().endsWith('.eml')) && nextFiles.length > 1) {
+    setError('An .eml must be checked on its own; other submissions can contain up to five files. Add the new evidence as text instead.')
+    return
+  }
+  const next = { text: [input.text, extra.trim()].filter(Boolean).join('\n\n'), file: nextFiles.length === 0 ? null : nextFiles.length === 1 ? nextFiles[0] : nextFiles }
     setBusy(true)
     try {
       const updated = await analyze(next.text, next.file)
@@ -203,8 +212,8 @@ function AddEvidence({ result, input, onResult }: { result: AnalyzeResponse; inp
       <label className={styles.textWell}><span>More details to add</span><textarea value={extra} onChange={e => setExtra(e.target.value)} disabled={busy} rows={4} placeholder="Paste the sender's address, CIN or GSTIN, or anything else from the offer"/></label>
       <label htmlFor={fileId} className={styles.uploadLabel}>Add a file (original email, screenshot or QR code)</label>
       <input ref={fileRef} id={fileId} type="file" accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.eml,.txt" disabled={busy} onChange={e => setFile(e.target.files?.[0] ?? null)}/>
-      <p className={styles.help}>Only one file is checked at a time; a new file replaces the earlier one. Nothing you add is stored.</p>
-      <button type="submit" disabled={busy}>{busy ? 'Checking…' : 'Check again with this'}</button>
+      <p className={styles.help}>Earlier files stay included when you add another file (up to five). An .eml must be checked on its own. Nothing you add is stored.</p>
+      <button type="submit" disabled={busy} aria-busy={busy}>{busy ? <>Checking<span className={styles.checkingDots} aria-hidden="true">•••</span></> : 'Check again with this'}</button>
       {error && <p className={styles.error} role="alert">{error}</p>}
     </form></section>
 }
@@ -278,11 +287,11 @@ function Result({ result, input, onResult, onClear }: { result: AnalyzeResponse;
   return <section className={styles.result} aria-live="polite">
     <div className={styles.resultSide}>{band && verdict && <div className={`${styles.verdict} ${bandClass(band)}`}><h1>{verdict.title}</h1>{verdict.subline && <p className={styles.verdictSubline}>{verdict.subline}</p>}<p className={styles.score}><span>{Number.isInteger(result.overall_risk_score) ? result.overall_risk_score : result.overall_risk_score.toFixed(1)}</span> / 100</p><RiskDial score={result.overall_risk_score} band={band}/><p className={styles.completeness}>{result.completeness_percentage}% information completeness</p></div>}
       {result.company_name?.trim() && <p className={styles.checkedCompany}>Checked: {result.company_name.trim()}</p>}
-      {result.next_steps?.length > 0 && <section className={styles.guidance}><h2>What to do next</h2><ul>{result.next_steps.map((step, i) => <li key={i}>{step}</li>)}</ul>{(band === 'high risk' || band === 'insufficient evidence, verify manually') && <p className={styles.portalNote}>You can report this sender on the government's <a href="https://cybercrime.gov.in/" target="_blank" rel="noopener noreferrer">National Cyber Crime Reporting Portal</a>. If you have already paid, call 1930 first.</p>}</section>}
+      {result.next_steps?.length > 0 && <section className={styles.guidance}><h2>What to do next</h2><ul>{result.next_steps.map((step, i) => <li key={i}>{step}</li>)}</ul></section>}
       <div className={styles.actions}>{canReport && <button onClick={() => setReportOpen(true)}>Share a suspected scam</button>}<button type="button" className={styles.secondaryButton} onClick={copySummary}>{copiedSummary ? 'Summary copied' : 'Share summary'}</button><button type="button" className={styles.secondaryButton} onClick={() => downloadReport(result)}>Download full report</button><button className={styles.secondaryButton} onClick={onClear}>Check another offer</button></div>
       {result.complaint_summary?.trim() && <Complaint summary={result.complaint_summary}/>}
     </div>
-    <div className={styles.evidenceSide}><SafetyActions actions={result.safety_actions ?? []}/><WhyList result={result}/><EvidenceLedger checks={result.checks ?? []} meta={result.evidence_meta ?? []}/><SelfChecks checks={result.self_checks ?? []}/>{result.employer_message && <EmployerMessage message={result.employer_message}/>}<AddEvidence result={result} input={input} onResult={onResult}/></div>
+    <div className={styles.evidenceSide}><SafetyActions actions={result.safety_actions ?? []}/><WhyList result={result}/><EvidenceLedger checks={result.checks ?? []} meta={result.evidence_meta ?? []} checklist={result.evidence_checklist ?? []}/><SelfChecks checks={result.self_checks ?? []}/>{result.employer_message && <EmployerMessage message={result.employer_message}/>}<AddEvidence result={result} input={input} onResult={onResult}/></div>
     {reportOpen && canReport && result.report_token && <ReportDialog token={result.report_token} indicators={result.reportable_indicators ?? []} onClose={() => setReportOpen(false)}/>}
   </section>
 }

@@ -11,8 +11,10 @@ import os
 
 os.environ.setdefault("DATABASE_URL", "sqlite://")
 os.environ["RATE_LIMIT_ENABLED"] = "0"
-for _name in ("LINK_LOOKUPS", "INFRA_AGE_LOOKUPS", "CAREERS_PAGE_LOOKUPS", "WEB_LOOKUP"):
+for _name in ("LINK_LOOKUPS", "INFRA_AGE_LOOKUPS", "CAREERS_PAGE_LOOKUPS", "WEB_LOOKUP", "RDAP_LOOKUPS"):
     os.environ[_name] = "0"
+for _name in ("DATA_GOV_IN_API_KEY", "WEB_RISK_API_KEY", "TAVILY_API_KEY"):
+    os.environ[_name] = ""
 
 from pathlib import Path  # noqa: E402
 

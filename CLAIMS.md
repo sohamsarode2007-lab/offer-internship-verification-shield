@@ -416,14 +416,30 @@ been verified in this workspace.
   results that mention scams or complaints together with that domain or company name, the "Why" list says so (+15) and
   shows up to three result links to read. Search results can be about a different business with a similar name, so this
   never reports anyone as a fraud, never makes a result high risk on its own (with community reports it is capped at 60),
-  and a failed or skipped search leaves the row out. A pass only means the sender's own site appeared in results for the
+  and a failed network request leaves the row out. If the optional key is missing, an insufficient-information row says
+  that the search could not run. A pass only means the sender's own site appeared in results for the
   company name; it is not verification.
 
-- **Institution lookalike domains.** If the sender's domain is named like an institution in our table (its short name or
+- **Institution lookalike domains.** The table contains 70 institution entries whose domains were verified on each institution's own site on 2026-12-05. If the sender's domain is named like an institution in our table (its short name or
   full name as a whole word, or one letter off a name of 5+ characters) but is not a domain recorded for it, the "Why" list
-  says so (+25). The table lists only institutions whose own website was read and dated (currently IIT Hyderabad only);
-  any other institution is not checked. A match on a listed domain only means the domain is in the table; it does not
+  says so (+25). The table lists only institutions whose own website was read and dated (70 entries as of 2026-12-05);
+  an institution missing from the table is not checked. A match on a listed domain only means the domain is in the table; it does not
   say the email came from the institution.
+
+- **LLPIN snapshot (local optional file).** When `data/llpin_snapshot.csv` is available, a structurally valid LLPIN is
+  compared by exact LLPIN against the India Data Portal 2023–2024 snapshot. A result can say that the identifier was
+  found and whether the normalized name matches, or that it was not present in the snapshot; absence says nothing about
+  registration. This snapshot check adds no score. Displayed snapshot-derived results include ODC-BY attribution and
+  link to the [license](https://opendatacommons.org/licenses/by/1-0/). The source is [India Data Portal resource
+  bf07d1c7-3baa-47dc-a1e6-63ee50cc9cee](https://ckandev.indiadataportal.com/dataset/company-registrations/resource/bf07d1c7-3baa-47dc-a1e6-63ee50cc9cee).
+
+- **Employer domain table tiers.** Company-name/domain comparisons use the existing 42-key table only. A recognized
+  table entry may be described as matching or differing from its listed domain; neither result establishes domain
+  ownership. Unknown companies remain unverified. The informational note does not change the score.
+
+- **Careers-page company reference.** The sender domain's home and careers pages are checked for a sufficiently long
+  claimed company name or the claimed CIN. A hit is informational; a copied page can repeat either value. It adds no
+  score.
 
 - **What it cannot catch (stated plainly).** A scam that copies a real company's registration number and uses a contact
   domain that is exactly that company's name, with a clean domain history, looks the same as a genuine offer to

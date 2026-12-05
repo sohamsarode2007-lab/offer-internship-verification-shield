@@ -172,12 +172,15 @@ def build_link_checks(text: str, consent: bool) -> Dict[str, Any]:
     All links are checked in parallel under one overall deadline, so one request can never hold a worker for
     more than OVERALL_DEADLINE_SECONDS however many hops or slow servers there are.
     """
-    out: Dict[str, Any] = {"notes": [], "threat_listed": False}
+    out: Dict[str, Any] = {"notes": [], "threat_listed": False, "checked": False}
     if not (is_enabled() and consent):
         return out
     links = extract_links(text)
     if not links:
         return out
+    out["checked"] = True
+    if not os.getenv("WEB_RISK_API_KEY", "").strip():
+        out["notes"].append("Google Web Risk could not run because WEB_RISK_API_KEY is not configured; redirect and certificate checks still ran.")
     deadline = time.monotonic() + OVERALL_DEADLINE_SECONDS
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=len(links))
     futures = [pool.submit(_check_one, link, deadline) for link in links]

@@ -3,7 +3,7 @@ Advisory scraper: reads employer recruitment-fraud pages and produces CANDIDATE 
 for human review. Nothing it writes affects scoring until a person approves a candidate and runs
 `promote`.
 
-    ADVISORY_BOT_CONTACT=you@example.org python scripts/advisory_scraper.py fetch --out advisory_candidates.json
+    ADVISORY_BOT_CONTACT=you@bot.example python scripts/advisory_scraper.py fetch --out advisory_candidates.json
     # review the file: fill in "statement", set "approved": true
     python scripts/advisory_scraper.py promote advisory_candidates.json
 

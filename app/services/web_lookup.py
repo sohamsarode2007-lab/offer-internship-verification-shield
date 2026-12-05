@@ -107,11 +107,14 @@ def assess(domain: str, name: Optional[str], existence: List[Dict], reports: Lis
 
 
 def lookup(facts: Dict[str, Any], sender_domain: Optional[str]) -> Optional[Dict[str, Any]]:
-    if not enabled():
+    if not flag_on("WEB_LOOKUP"):
         return None
     domain = _searchable(sender_domain)
     if not domain:
         return None
+    if not os.getenv("TAVILY_API_KEY"):
+        return {"check_name": CHECK_NAME, "status": "insufficient_information", "score": None,
+                "details": "Web search could not run because TAVILY_API_KEY is not configured."}
     company = facts.get("company_name")
     name = _shareable_name(company.get("value") if isinstance(company, dict) else company)
     if not request_budget.try_spend("web_search", CREDITS_PER_ANALYSIS):

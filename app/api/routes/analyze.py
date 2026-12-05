@@ -19,6 +19,7 @@ from app.services import (
     request_budget,
     multi_file,
     evidence_meta,
+    evidence_checklist,
     plausibility,
     community_reports,
     institution_dashboard,
@@ -48,7 +49,7 @@ def build_user_guidance(risk_band: str, checks: list[dict], reasons: list[dict])
         next_steps = [
             "Do not send money or share OTPs, passwords, or banking credentials.",
             "Save the offer, messages, payment instructions, and transaction receipts.",
-            "If you've already paid, call the National Cyber Crime Helpline 1930 immediately and report at cybercrime.gov.in.",
+            "Use the safety steps below to contact the helpline and reporting portal if needed.",
             "Also contact your bank or payment app immediately and ask what hold or reversal options are available.",
         ]
     elif risk_band == "likely legitimate":
@@ -219,6 +220,8 @@ def _analyze_offer_impl(
         employer_message=employer_message.build_employer_message(facts, check_dicts),
         safety_actions=safety_playbook.build_safety_actions(check_dicts, raw_text, risk_band, link_result["threat_listed"]),
         evidence_meta=evidence_meta.build_evidence_meta(check_dicts),
+        evidence_checklist=evidence_checklist.build(facts, raw_text, check_dicts,
+            has_eml=bool(email_result), link_checked=allow_links and link_result.get("checked", False)),
         evidence_hints=evidence_hints.build_evidence_hints(
             check_dicts, had_file=bool(email_result),
             had_image=any(

@@ -57,18 +57,18 @@ def test_hmac_normalization_matches_vpa_case_insensitively(monkeypatch):
 
 def test_candidate_email_and_phone_are_never_scammer_indicators(monkeypatch):
     monkeypatch.setenv("INDICATOR_PEPPER", "test-secret-pepper")
-    text = ("To: student@example.net\nDear Student\nCandidate phone: +91 9876543210\n"
+    text = ("To: student@candidate.example\nDear Student\nCandidate phone: +91 9876543210\n"
             "Pay processing fee Rs 500 to rky.verma@ybl. Contact HR at +91 9123456789.")
     payment = {"status": "fail"}
     found = cr.extract_indicators(text, None, payment)
-    assert all("student@example.net" not in str(x) and "9876543210" not in str(x) for x in found)
+    assert all("student@candidate.example" not in str(x) and "9876543210" not in str(x) for x in found)
     assert any(x["indicator_type"] == "phone" and x["normalized_value"] == "+919123456789" for x in found)
     assert any(x["indicator_type"] == "upi" for x in found)
 
 
 def test_authenticated_sender_is_extractable_but_to_and_cc_are_not(monkeypatch):
     monkeypatch.setenv("INDICATOR_PEPPER", "test-secret-pepper")
-    text = "To: victim@example.net\nCc: copy@example.net\nDear Victim\nNo payment fee."
+    text = "To: victim@candidate.example\nCc: copy@candidate.example\nDear Victim\nNo payment fee."
     parsed = {"sender_email": "hr@corp.example", "sender_domain": "corp.example"}
     found = cr.extract_indicators(text, parsed, {"status": "pass"})
     values = {x["normalized_value"] for x in found}
@@ -543,3 +543,19 @@ def test_a_spaced_number_becomes_a_phone_indicator(monkeypatch):
     kinds = [i["indicator_type"] if isinstance(i, dict) else i[0]
              for i in cr.extract_indicators("Call +91 98765 43210 to confirm", None, {"status": "pass"})]
     assert "phone" in kinds
+
+
+def test_a_lookup_refreshes_last_seen_only_when_it_is_over_a_day_old(db, monkeypatch):
+    monkeypatch.setenv("INDICATOR_PEPPER", "test-secret-pepper")
+    monkeypatch.setenv("INDICATOR_KEY_VERSION", "7")
+    upi = candidate()
+    for n in range(3):
+        store_linked(db, [upi], n * 2)
+    fresh = cr._utcnow() - timedelta(hours=2)
+    db.query(cr.CommunityReport).update({"last_seen_at": fresh}); db.commit()
+    cr.lookup_community(db, [upi], LINK_SIG)
+    assert {r.last_seen_at.replace(tzinfo=None) for r in db.query(cr.CommunityReport)} == {fresh.replace(tzinfo=None)}
+    old = cr._utcnow() - timedelta(days=3)
+    db.query(cr.CommunityReport).update({"last_seen_at": old}); db.commit()
+    cr.lookup_community(db, [upi], LINK_SIG)
+    assert all(r.last_seen_at.replace(tzinfo=None) > old.replace(tzinfo=None) for r in db.query(cr.CommunityReport))

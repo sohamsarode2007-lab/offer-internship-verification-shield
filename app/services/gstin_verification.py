@@ -40,6 +40,7 @@ from pathlib import Path
 from typing import Dict, Any, List, Optional
 
 from app.services import ogd_registry
+from app.services import llpin_snapshot
 from app.utils.field_utils import get_field_value
 from app.utils.email_domains import is_free_mailbox
 
@@ -412,7 +413,12 @@ def verify_gstin(facts: Dict[str, Any]) -> Dict[str, Any]:
     if cin:
         problems += _cin_problems(cin, claimed_company)
     if llpin:
-        problems += _llpin_problems(llpin)
+        llpin_problems = _llpin_problems(llpin)
+        problems += llpin_problems
+        if not llpin_problems:
+            snapshot = llpin_snapshot.lookup(llpin, claimed_company)
+            if snapshot:
+                consistency_notes.append(snapshot["message"] + " " + llpin_snapshot.ATTRIBUTION)
     if pan:
         problems += _pan_problems(pan, claimed_company, gstin)
     if udyam:
@@ -454,6 +460,8 @@ def verify_gstin(facts: Dict[str, Any]) -> Dict[str, Any]:
             registry_note = f"CIN '{cin}' was not found in the company registry records"
         else:
             registry_note = f"CIN '{cin}' was not found in the loaded MCA master data"
+        if not ogd_registry.is_enabled():
+            registry_note += "; data.gov.in lookup could not run because DATA_GOV_IN_API_KEY is not configured"
     else:
         registry_note = "no CIN was provided for MCA master-data lookup"
 

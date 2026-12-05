@@ -565,13 +565,32 @@ Status: **open** = not reviewed yet.
     hits from a search are noisy (name collisions, complaint pages about genuine employers), so the effect is capped,
     needs 2 different reporting sites, and links are shown for the person to read. The budget is 30 credits a day (15 checks,
     about 900 credits a month on the free 1,000), per process.
-65. **Institution matcher ships with one entry (open, needs your review).** `app/data/institutions.json` holds IIT
-    Hyderabad only, because it was the only site that could be opened in this session; the rest of the IITs, IIMs and NITs
-    must be added by reading each site (a Codex prompt for that was given to you). The +25 weight is a guess. The check
+65. **Institution matcher ships with 70 verified entries (open, needs your review).** `app/data/institutions.json` holds
+    institutions whose own sites could be opened and named them. The +25 weight is a guess. The check
     reads the sender's domain only; it does not look at institution names in the letter's body.
 
 66. **Every optional lookup is on by default (open, needs your review and a lawyer's read).** `LINK_LOOKUPS`,
-    `INFRA_AGE_LOOKUPS`, `CAREERS_PAGE_LOOKUPS` and `WEB_LOOKUP` are on unless set to 0, false, off or no, and the link
+    `INFRA_AGE_LOOKUPS`, `CAREERS_PAGE_LOOKUPS`, `WEB_LOOKUP` and `RDAP_LOOKUPS` are on unless set to 0, false, off or no, and the link
     consent box is pre-ticked. This was your instruction for a GitHub-only project run locally. Link lookups therefore send
     minimised links to Google Web Risk without a click unless the person unticks the box; a pre-ticked box is weaker
     consent under DPDP than an unticked one. Tests set every switch to 0 so they stay offline.
+
+67. **LLPIN snapshot results are informational and add no score (open, needs owner review).** The 2023–2024 India Data Portal snapshot has limited coverage and redacted fields. Exact LLPIN matches may show the snapshot name comparison; absence says nothing about registration. A name mismatch also adds no points because name variants and snapshot omissions cannot be distinguished reliably. Existing invalid LLPIN structure retains its existing +25. The downloaded CSV is local and git-ignored; displayed snapshot-derived information carries ODC-BY attribution.
+
+68. **Institution table uses directly verified pages (open, needs owner review).** The table has 70 entries, dated 2026-12-05. An entry is included only when an institution-hosted page loaded and named the institution. Keys with common-word collision risk use longer forms (BITS Pilani, VIT Vellore, Delhi University, Indian School of Business). IIT Kharagpur, IIT Jodhpur, IIT Gandhinagar, IIT Goa, IIT Bhilai, NIT Durgapur, NIT Tiruchirappalli, NIT Raipur, NIT Manipur, NIT Andhra Pradesh, NIT Arunachal Pradesh, NIT Puducherry, IIM Bangalore, IIM Lucknow, IIM Rohtak and IIM Bodh Gaya were not added because the own-site page failed, timed out, or did not confirm the name. SRM, Jadavpur University and IIIT Delhi were not confirmed during this verification and remain absent.
+
+69. **Careers-page name matching is informational only (open, needs owner review).** The check fetches only the sender domain's home and common careers paths using the existing bounded, pinned public-address HTTPS client. A page containing the claimed company name or CIN does not establish who controls the site, so it adds no score.
+
+70. **No report graph is exposed (open, needs owner review).** Stored indicator rows can be joined to individual reports internally, but the current public design masks indicators and suppresses counts below five. A graph of report-level links would expose relationships not currently shown and could make small groups identifiable. Aggregate graph links cannot be calculated from the public aggregate response without adding a new endpoint and carefully designed suppression. No graph was added.
+
+71. **Eval and weight sensitivity are lookup-free (open, needs owner review).** These local deterministic rule checks turn off link, infrastructure-age, careers, web-search, and RDAP lookups and clear the data.gov.in, Web Risk, and Tavily keys. Domain DNS and age are replaced by local mocks. The regular app defaults remain unchanged.
+
+72. **Known employer domain tiers remain table-backed (open, needs owner review).** The code does not query Wikidata or use a Wikidata snapshot. Wikidata's P856 official-website property is CC0 structured data, but it does not itself prove which domain sends recruitment email and no reviewed local snapshot is present. The registry lookups used here do not return a company website field. Tavily search is a live third-party source and sends a company/domain query; a search hit is not domain ownership evidence. The app therefore labels only a match or difference against the existing 42-key table, and calls all other cases unverifiable. References: https://www.wikidata.org/wiki/Property:P856 and https://www.wikidata.org/wiki/Wikidata:Licensing.
+
+73. **Audit findings not acted on (open, needs your review).** From an outside audit: the report dialog's three `report-title`
+    ids are in mutually exclusive branches, so only one is in the page at a time; the withdraw and dispute inputs sit inside
+    their `<label>` elements, which labels them; the insufficient-evidence bar has a platinum outline, so it is visible.
+    Not built: composite database indexes and a SQL rewrite of `top_senders` (the sender rule needs per-report dates and
+    dispute state, and the data is small), dropping the unused `offers` columns (a schema change for no user benefit),
+    deleting the planning `.docx` files (yours to decide), and a spoken "Copied" notice (the result section is already a
+    polite live region).

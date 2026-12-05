@@ -33,9 +33,9 @@ def test_at_most_three_distinct_links():
 def test_nothing_happens_without_consent_or_operator_switch(monkeypatch):
     monkeypatch.setattr(ll, "_get_json", lambda u: pytest.fail("must not call"))
     monkeypatch.setattr(ll, "_head", lambda u, t=None: pytest.fail("must not visit"))
-    assert ll.build_link_checks(TEXT, consent=False) == {"notes": [], "threat_listed": False}
+    assert ll.build_link_checks(TEXT, consent=False) == {"notes": [], "threat_listed": False, "checked": False}
     monkeypatch.setenv("LINK_LOOKUPS", "0")
-    assert ll.build_link_checks(TEXT, consent=True) == {"notes": [], "threat_listed": False}
+    assert ll.build_link_checks(TEXT, consent=True) == {"notes": [], "threat_listed": False, "checked": False}
 
 
 def test_only_minimised_address_is_sent_to_web_risk(monkeypatch):
@@ -66,7 +66,8 @@ def test_no_match_error_or_no_key_is_only_unknown(monkeypatch):
     assert ll.web_risk("https://x.example/")["status"] == "unknown"
     monkeypatch.delenv("WEB_RISK_API_KEY")
     assert ll.web_risk("https://x.example/")["status"] == "unknown"
-    assert ll.build_link_checks(TEXT, consent=True)["notes"] == []  # nothing flagged, so never a "safe" note
+    missing_key = ll.build_link_checks(TEXT, consent=True)["notes"]
+    assert any("could not run" in note and "WEB_RISK_API_KEY" in note for note in missing_key)
 
 
 def test_redirect_to_other_site_is_noted(monkeypatch):
@@ -111,7 +112,7 @@ def test_links_are_checked_in_parallel_under_one_deadline(monkeypatch):
     started = time.monotonic()
     out = ll.build_link_checks(" ".join(f"https://s{i}.example/a" for i in range(3)), consent=True)
     assert time.monotonic() - started < 3.5          # three 5 s visits did not add up to 15 s
-    assert out == {"notes": [], "threat_listed": False}
+    assert out == {"notes": [], "threat_listed": False, "checked": True}
 
 
 def test_visits_stop_when_the_daily_visit_budget_is_spent(monkeypatch):

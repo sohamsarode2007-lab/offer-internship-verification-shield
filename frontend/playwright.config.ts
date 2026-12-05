@@ -10,6 +10,14 @@ const baseEnv = {
   INDICATOR_KEY_VERSION: '1',
   RATE_LIMIT: '100/minute',
   ALLOWED_ORIGINS: 'http://localhost:5173,http://127.0.0.1:5173',
+  LINK_LOOKUPS: '0',
+  INFRA_AGE_LOOKUPS: '0',
+  CAREERS_PAGE_LOOKUPS: '0',
+  WEB_LOOKUP: '0',
+  RDAP_LOOKUPS: '0',
+  DATA_GOV_IN_API_KEY: '',
+  WEB_RISK_API_KEY: '',
+  TAVILY_API_KEY: '',
 }
 
 export default defineConfig({

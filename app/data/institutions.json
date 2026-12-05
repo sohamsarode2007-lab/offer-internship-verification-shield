@@ -1,7 +1,844 @@
 {
   "about": "Institution website domains read from each institution's own site. Add an entry only after opening the site and confirming the domain; set verified_on to the date you did.",
   "institutions": [
-    {"key": "iith", "names": ["iit hyderabad", "indian institute of technology hyderabad"], "domains": ["iith.ac.in"],
-     "verified_on": "2026-12-04", "source": "https://www.iith.ac.in"}
+    {
+      "key": "annauniv",
+      "names": [
+        "anna university",
+        "anna university"
+      ],
+      "domains": [
+        "annauniv.edu"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.annauniv.edu/"
+    },
+    {
+      "key": "bitspilani",
+      "names": [
+        "bits pilani",
+        "birla institute of technology and science pilani"
+      ],
+      "domains": [
+        "bits-pilani.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.bits-pilani.ac.in/"
+    },
+    {
+      "key": "delhiuniv",
+      "names": [
+        "delhi university",
+        "university of delhi"
+      ],
+      "domains": [
+        "du.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.du.ac.in/"
+    },
+    {
+      "key": "iiita",
+      "names": [
+        "iiit allahabad",
+        "indian institute of information technology allahabad"
+      ],
+      "domains": [
+        "iiita.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iiita.ac.in/"
+    },
+    {
+      "key": "iiitb",
+      "names": [
+        "iiit bangalore",
+        "international institute of information technology bangalore"
+      ],
+      "domains": [
+        "iiitb.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iiitb.ac.in/includefiles/annual_reports/IIITB_AR_2023_1.pdf"
+    },
+    {
+      "key": "iiith",
+      "names": [
+        "iiit hyderabad",
+        "international institute of information technology hyderabad"
+      ],
+      "domains": [
+        "iiit.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iiit.ac.in/contact-us/"
+    },
+    {
+      "key": "iima",
+      "names": [
+        "iim ahmedabad",
+        "indian institute of management ahmedabad"
+      ],
+      "domains": [
+        "iima.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iima.ac.in/"
+    },
+    {
+      "key": "iimamritsar",
+      "names": [
+        "iim amritsar",
+        "indian institute of management amritsar"
+      ],
+      "domains": [
+        "iimamritsar.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimamritsar.ac.in/"
+    },
+    {
+      "key": "iimcal",
+      "names": [
+        "iim calcutta",
+        "indian institute of management calcutta"
+      ],
+      "domains": [
+        "iimcal.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimcal.ac.in/"
+    },
+    {
+      "key": "iimidr",
+      "names": [
+        "iim indore",
+        "indian institute of management indore"
+      ],
+      "domains": [
+        "iimidr.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://iimidr.ac.in/"
+    },
+    {
+      "key": "iimj",
+      "names": [
+        "iim jammu",
+        "indian institute of management jammu"
+      ],
+      "domains": [
+        "iimj.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimj.ac.in/"
+    },
+    {
+      "key": "iimk",
+      "names": [
+        "iim kozhikode",
+        "indian institute of management kozhikode"
+      ],
+      "domains": [
+        "iimk.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimk.ac.in/"
+    },
+    {
+      "key": "iimkashipur",
+      "names": [
+        "iim kashipur",
+        "indian institute of management kashipur"
+      ],
+      "domains": [
+        "iimkashipur.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimkashipur.ac.in/"
+    },
+    {
+      "key": "iimnagpur",
+      "names": [
+        "iim nagpur",
+        "indian institute of management nagpur"
+      ],
+      "domains": [
+        "iimnagpur.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimnagpur.ac.in/"
+    },
+    {
+      "key": "iimraipur",
+      "names": [
+        "iim raipur",
+        "indian institute of management raipur"
+      ],
+      "domains": [
+        "iimraipur.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://iimraipur.ac.in/"
+    },
+    {
+      "key": "iimranchi",
+      "names": [
+        "iim ranchi",
+        "indian institute of management ranchi"
+      ],
+      "domains": [
+        "iimranchi.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://iimranchi.ac.in/"
+    },
+    {
+      "key": "iimsambalpur",
+      "names": [
+        "iim sambalpur",
+        "indian institute of management sambalpur"
+      ],
+      "domains": [
+        "iimsambalpur.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://iimsambalpur.ac.in/"
+    },
+    {
+      "key": "iimshillong",
+      "names": [
+        "iim shillong",
+        "indian institute of management shillong"
+      ],
+      "domains": [
+        "iimshillong.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimshillong.ac.in/"
+    },
+    {
+      "key": "iimsirmaur",
+      "names": [
+        "iim sirmaur",
+        "indian institute of management sirmaur"
+      ],
+      "domains": [
+        "iimsirmaur.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimsirmaur.ac.in/"
+    },
+    {
+      "key": "iimtrichy",
+      "names": [
+        "iim tiruchirappalli",
+        "indian institute of management tiruchirappalli"
+      ],
+      "domains": [
+        "iimtrichy.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimtrichy.ac.in/"
+    },
+    {
+      "key": "iimu",
+      "names": [
+        "iim udaipur",
+        "indian institute of management udaipur"
+      ],
+      "domains": [
+        "iimu.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimu.ac.in/"
+    },
+    {
+      "key": "iimv",
+      "names": [
+        "iim visakhapatnam",
+        "indian institute of management visakhapatnam"
+      ],
+      "domains": [
+        "iimv.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iimv.ac.in/"
+    },
+    {
+      "key": "iisc",
+      "names": [
+        "iisc",
+        "indian institute of science"
+      ],
+      "domains": [
+        "iisc.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iisc.ac.in/web/"
+    },
+    {
+      "key": "iitb",
+      "names": [
+        "iit bombay",
+        "indian institute of technology bombay"
+      ],
+      "domains": [
+        "iitb.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://iitb.ac.in/"
+    },
+    {
+      "key": "iitbbs",
+      "names": [
+        "iit bhubaneswar",
+        "indian institute of technology bhubaneswar"
+      ],
+      "domains": [
+        "iitbbs.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitbbs.ac.in/"
+    },
+    {
+      "key": "iitbhu",
+      "names": [
+        "iit bhu varanasi",
+        "indian institute of technology (bhu) varanasi"
+      ],
+      "domains": [
+        "iitbhu.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitbhu.ac.in/"
+    },
+    {
+      "key": "iitd",
+      "names": [
+        "iit delhi",
+        "indian institute of technology delhi"
+      ],
+      "domains": [
+        "iitd.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitd.ac.in/"
+    },
+    {
+      "key": "iitdh",
+      "names": [
+        "iit dharwad",
+        "indian institute of technology dharwad"
+      ],
+      "domains": [
+        "iitdh.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitdh.ac.in/"
+    },
+    {
+      "key": "iitg",
+      "names": [
+        "iit guwahati",
+        "indian institute of technology guwahati"
+      ],
+      "domains": [
+        "iitg.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitg.ac.in/"
+    },
+    {
+      "key": "iith",
+      "names": [
+        "iit hyderabad",
+        "indian institute of technology hyderabad"
+      ],
+      "domains": [
+        "iith.ac.in"
+      ],
+      "verified_on": "2026-12-04",
+      "source": "https://www.iith.ac.in"
+    },
+    {
+      "key": "iiti",
+      "names": [
+        "iit indore",
+        "indian institute of technology indore"
+      ],
+      "domains": [
+        "iiti.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iiti.ac.in/"
+    },
+    {
+      "key": "iitism",
+      "names": [
+        "iit dhanbad",
+        "indian institute of technology (indian school of mines) dhanbad"
+      ],
+      "domains": [
+        "iitism.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitism.ac.in/"
+    },
+    {
+      "key": "iitjammu",
+      "names": [
+        "iit jammu",
+        "indian institute of technology jammu"
+      ],
+      "domains": [
+        "iitjammu.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitjammu.ac.in/"
+    },
+    {
+      "key": "iitk",
+      "names": [
+        "iit kanpur",
+        "indian institute of technology kanpur"
+      ],
+      "domains": [
+        "iitk.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitk.ac.in/"
+    },
+    {
+      "key": "iitm",
+      "names": [
+        "iit madras",
+        "indian institute of technology madras"
+      ],
+      "domains": [
+        "iitm.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitm.ac.in/"
+    },
+    {
+      "key": "iitmandi",
+      "names": [
+        "iit mandi",
+        "indian institute of technology mandi"
+      ],
+      "domains": [
+        "iitmandi.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://iitmandi.ac.in/"
+    },
+    {
+      "key": "iitp",
+      "names": [
+        "iit patna",
+        "indian institute of technology patna"
+      ],
+      "domains": [
+        "iitp.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitp.ac.in/"
+    },
+    {
+      "key": "iitpkd",
+      "names": [
+        "iit palakkad",
+        "indian institute of technology palakkad"
+      ],
+      "domains": [
+        "iitpkd.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://iitpkd.ac.in/"
+    },
+    {
+      "key": "iitr",
+      "names": [
+        "iit roorkee",
+        "indian institute of technology roorkee"
+      ],
+      "domains": [
+        "iitr.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitr.ac.in/"
+    },
+    {
+      "key": "iitrpr",
+      "names": [
+        "iit ropar",
+        "indian institute of technology ropar"
+      ],
+      "domains": [
+        "iitrpr.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iitrpr.ac.in/"
+    },
+    {
+      "key": "iittp",
+      "names": [
+        "iit tirupati",
+        "indian institute of technology tirupati"
+      ],
+      "domains": [
+        "iittp.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.iittp.ac.in/"
+    },
+    {
+      "key": "indianbusinessschool",
+      "names": [
+        "indian school of business"
+      ],
+      "domains": [
+        "isb.edu"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.isb.edu/"
+    },
+    {
+      "key": "jnu",
+      "names": [
+        "jnu",
+        "jawaharlal nehru university"
+      ],
+      "domains": [
+        "jnu.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.jnu.ac.in/"
+    },
+    {
+      "key": "manipal",
+      "names": [
+        "manipal",
+        "manipal academy of higher education"
+      ],
+      "domains": [
+        "manipal.edu"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.manipal.edu/"
+    },
+    {
+      "key": "manit",
+      "names": [
+        "manit bhopal",
+        "maulana azad national institute of technology bhopal"
+      ],
+      "domains": [
+        "manit.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.manit.ac.in/"
+    },
+    {
+      "key": "mnit",
+      "names": [
+        "mnit jaipur",
+        "malaviya national institute of technology jaipur"
+      ],
+      "domains": [
+        "mnit.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.mnit.ac.in/"
+    },
+    {
+      "key": "mnnit",
+      "names": [
+        "mnnit allahabad",
+        "motilal nehru national institute of technology allahabad"
+      ],
+      "domains": [
+        "mnnit.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.mnnit.ac.in/"
+    },
+    {
+      "key": "nita",
+      "names": [
+        "nit agartala",
+        "national institute of technology agartala"
+      ],
+      "domains": [
+        "nita.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nita.ac.in/"
+    },
+    {
+      "key": "nitc",
+      "names": [
+        "nit calicut",
+        "national institute of technology calicut"
+      ],
+      "domains": [
+        "nitc.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://nitc.ac.in/"
+    },
+    {
+      "key": "nitdelhi",
+      "names": [
+        "nit delhi",
+        "national institute of technology delhi"
+      ],
+      "domains": [
+        "nitdelhi.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://nitdelhi.ac.in/"
+    },
+    {
+      "key": "nitgoa",
+      "names": [
+        "nit goa",
+        "national institute of technology goa"
+      ],
+      "domains": [
+        "nitgoa.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nitgoa.ac.in/"
+    },
+    {
+      "key": "nith",
+      "names": [
+        "nit hamirpur",
+        "national institute of technology hamirpur"
+      ],
+      "domains": [
+        "nith.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nith.ac.in/"
+    },
+    {
+      "key": "nitj",
+      "names": [
+        "nit jalandhar",
+        "dr b r ambedkar national institute of technology jalandhar"
+      ],
+      "domains": [
+        "nitj.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nitj.ac.in/"
+    },
+    {
+      "key": "nitjsr",
+      "names": [
+        "nit jamshedpur",
+        "national institute of technology jamshedpur"
+      ],
+      "domains": [
+        "nitjsr.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nitjsr.ac.in/"
+    },
+    {
+      "key": "nitk",
+      "names": [
+        "nit surathkal",
+        "national institute of technology karnataka surathkal"
+      ],
+      "domains": [
+        "nitk.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nitk.ac.in/"
+    },
+    {
+      "key": "nitkkr",
+      "names": [
+        "nit kurukshetra",
+        "national institute of technology kurukshetra"
+      ],
+      "domains": [
+        "nitkkr.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://nitkkr.ac.in/"
+    },
+    {
+      "key": "nitm",
+      "names": [
+        "nit meghalaya",
+        "national institute of technology meghalaya"
+      ],
+      "domains": [
+        "nitm.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nitm.ac.in/"
+    },
+    {
+      "key": "nitmz",
+      "names": [
+        "nit mizoram",
+        "national institute of technology mizoram"
+      ],
+      "domains": [
+        "nitmz.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://nitmz.ac.in/"
+    },
+    {
+      "key": "nitnagaland",
+      "names": [
+        "nit nagaland",
+        "national institute of technology nagaland"
+      ],
+      "domains": [
+        "nitnagaland.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nitnagaland.ac.in/"
+    },
+    {
+      "key": "nitp",
+      "names": [
+        "nit patna",
+        "national institute of technology patna"
+      ],
+      "domains": [
+        "nitp.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nitp.ac.in/"
+    },
+    {
+      "key": "nitrkl",
+      "names": [
+        "nit rourkela",
+        "national institute of technology rourkela"
+      ],
+      "domains": [
+        "nitrkl.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nitrkl.ac.in/"
+    },
+    {
+      "key": "nits",
+      "names": [
+        "nit silchar",
+        "national institute of technology silchar"
+      ],
+      "domains": [
+        "nits.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nits.ac.in/"
+    },
+    {
+      "key": "nitsikkim",
+      "names": [
+        "nit sikkim",
+        "national institute of technology sikkim"
+      ],
+      "domains": [
+        "nitsikkim.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://nitsikkim.ac.in/"
+    },
+    {
+      "key": "nitsri",
+      "names": [
+        "nit srinagar",
+        "national institute of technology srinagar"
+      ],
+      "domains": [
+        "nitsri.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nitsri.ac.in/"
+    },
+    {
+      "key": "nituk",
+      "names": [
+        "nit uttarakhand",
+        "national institute of technology uttarakhand"
+      ],
+      "domains": [
+        "nituk.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nituk.ac.in/"
+    },
+    {
+      "key": "nitw",
+      "names": [
+        "nit warangal",
+        "national institute of technology warangal"
+      ],
+      "domains": [
+        "nitw.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.nitw.ac.in/"
+    },
+    {
+      "key": "sppu",
+      "names": [
+        "sppu",
+        "savitribai phule pune university"
+      ],
+      "domains": [
+        "unipune.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.unipune.ac.in/university_files/About_University.htm"
+    },
+    {
+      "key": "svnit",
+      "names": [
+        "svnit surat",
+        "sardar vallabhbhai national institute of technology surat"
+      ],
+      "domains": [
+        "svnit.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://www.svnit.ac.in/"
+    },
+    {
+      "key": "vitvellore",
+      "names": [
+        "vit vellore",
+        "vellore institute of technology"
+      ],
+      "domains": [
+        "vit.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://vit.ac.in/"
+    },
+    {
+      "key": "vnit",
+      "names": [
+        "vnit nagpur",
+        "visvesvaraya national institute of technology nagpur"
+      ],
+      "domains": [
+        "vnit.ac.in"
+      ],
+      "verified_on": "2026-12-05",
+      "source": "https://vnit.ac.in/"
+    }
   ]
 }
