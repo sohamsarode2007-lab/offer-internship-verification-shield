@@ -46,11 +46,14 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .likely { border: 1px solid var(--graphite); color: var(--platinum); }
 .score { margin: 0 0 8px; font-size: 30px; font-variant-numeric: tabular-nums; font-weight: 500; letter-spacing: -.035em; }
 .completeness { color: var(--steel); }
+.evidenceChecklist { display: grid; gap: 8px; padding: 0; list-style: none; }
+.evidenceChecklist li { display: grid; gap: 3px; padding: 10px 12px; border-inline-start: 2px solid var(--graphite); }
+.evidenceChecklist span { color: var(--steel); font-size: 13px; line-height: 1.45; }
+.checkingDots { display: inline-block; margin-left: 5px; animation: checkingPulse 1s ease-in-out infinite; }
+@keyframes checkingPulse { 50% { opacity: .25; } }
 .checkedCompany { margin: 12px 0 0; color: var(--steel); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .highRisk .completeness { color: var(--graphite); }
 .guidance { margin-top: 35px; }
-.portalNote { margin: 18px 0 0; line-height: 1.55; }
-.portalNote a { color: var(--platinum); text-underline-offset: 3px; }
 .guidance h2, .why h2, .ledgerSection h2, .complaint h2, .dashboardResults h2, .howPage h2 { margin: 0 0 14px; font-size: 20px; font-weight: 500; letter-spacing: -.02em; }
 .guidance ul, .why ul { display: grid; gap: 12px; margin: 0; padding-left: 20px; line-height: 1.55; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
@@ -180,7 +183,7 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--platinum
 .safetyCards > li.urgentSafety { border-inline-start: 4px solid var(--white); background: var(--basalt); }
 .safetyCards ul { margin: 0; padding-left: 20px; }
 .safetyCards a { color: var(--platinum); text-underline-offset: 3px; }
-.safetyCards a:focus-visible, .portalNote a:focus-visible { outline: 2px solid var(--white); outline-offset: 3px; }
+.safetyCards a:focus-visible { outline: 2px solid var(--white); outline-offset: 3px; }
 .safetyCards .actions { margin-top: 4px; }
 
 .hintCards code { font-size: 1.05em; padding: 6px 10px; border: 1px dashed var(--line, rgba(128,128,128,.5)); border-radius: 4px; width: fit-content; user-select: all; }

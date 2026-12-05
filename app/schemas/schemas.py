@@ -54,3 +54,4 @@ class AnalyzeResponse(BaseModel):
     safety_actions: List[dict] = Field(default_factory=list)
     # Per-check source, score effect, confidence and freshness (no values): see app/services/evidence_meta.py.
     evidence_meta: List[dict] = Field(default_factory=list)
+    evidence_checklist: List[dict] = Field(default_factory=list)
