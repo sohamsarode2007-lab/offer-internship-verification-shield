@@ -6,19 +6,19 @@ FAIL output back and it will be fixed.
 
 ## 1. One command for the outbound features
 
-```
-$env:DATA_GOV_IN_API_KEY = "..."      # optional; the check is skipped without it
-$env:WEB_RISK_API_KEY    = "..."      # optional; the check is skipped without it
+Put `DATA_GOV_IN_API_KEY` and `WEB_RISK_API_KEY` in the ignored `.env` file, then run:
+
+```powershell
 .\.venv\Scripts\python.exe -m scripts.live_checks --careers-domain <a domain you know has a careers page>
 ```
 
-It sends only fixed test addresses, never offer text, and never prints a key. A SKIP means "not tested", not "passed".
+The script reads `.env`, sends only fixed test addresses, never offer text, and never prints a key. A SKIP means "not tested", not "passed".
 
 | Check | PASS means | If it FAILs |
 |---|---|---|
 | data.gov.in host, key, field names | the host answers with the key and rows carry CIN, CompanyName, CompanyStatus | read the HTTP code it prints; a moved host can be set with `DATA_GOV_IN_BASE_URL` |
 | data.gov.in `filters[CIN]` | looking up an existing CIN returns that company | the API may ignore the filter; the app already treats unrelated rows as "unavailable", but the live registry lookup then adds nothing |
-| Web Risk: test page and harmless page | Google lists its test page and does not list example.com | 403 usually means the Web Risk API is not enabled for that key; if only the test page is unlisted, confirm Google's current test URL |
+| Web Risk: test page and harmless page | Google lists its test page and does not list harmless-test.example | 403 usually means the Web Risk API is not enabled for that key; if only the test page is unlisted, confirm Google's current test URL |
 | RDAP registration date | example.com, example.org, nixi.in and google.co.in each return a date | the app falls back to WHOIS, then "age unknown"; tell me which TLDs return nothing |
 | Redirect and TLS | http to https redirect followed; expired and wrong-host certificates reported invalid | "stopped before a verdict" means your network blocked it; try another network |
 | Private address refused | localhost is refused | any FAIL here is a security bug: stop and report |

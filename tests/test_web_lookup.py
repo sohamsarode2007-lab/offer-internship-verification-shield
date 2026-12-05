@@ -64,9 +64,12 @@ def test_free_mail_known_employer_and_missing_domains_are_not_searched(calls, do
     assert wl.lookup(facts(None), domain) is None and calls == []
 
 
-def test_without_a_key_or_when_switched_off_nothing_runs(calls, monkeypatch):
+def test_missing_key_is_reported_and_switch_off_skips(calls, monkeypatch):
     monkeypatch.delenv("TAVILY_API_KEY")
-    assert wl.lookup(facts(None), D) is None and calls == []
+    missing = wl.lookup(facts(None), D)
+    assert missing["status"] == "insufficient_information"
+    assert "could not run" in missing["details"]
+    assert calls == []
     monkeypatch.setenv("TAVILY_API_KEY", "k"); monkeypatch.setenv("WEB_LOOKUP", "0")
     assert wl.lookup(facts(None), D) is None and calls == []
 

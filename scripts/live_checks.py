@@ -25,6 +25,23 @@ WEB_RISK_TEST_URL = "http://testsafebrowsing.appspot.com/s/malware.html"   # Goo
 results: list[tuple[str, str, str]] = []
 
 
+def load_local_env() -> None:
+    """Read simple KEY=VALUE entries from .env without displaying their values."""
+    path = os.path.join(os.getcwd(), ".env")
+    try:
+        with open(path, encoding="utf-8") as source:
+            for line in source:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key, value = key.strip(), value.strip().strip("\"'")
+                if key and key.replace("_", "").isalnum():
+                    os.environ.setdefault(key, value)
+    except OSError:
+        pass
+
+
 def record(status: str, name: str, note: str) -> None:
     results.append((status, name, note))
     print(f"[{status}] {name}: {note}", flush=True)
@@ -63,7 +80,7 @@ def check_web_risk() -> None:
     key = os.getenv("WEB_RISK_API_KEY", "")
     if not key:
         return record("SKIP", name, "WEB_RISK_API_KEY is not set")
-    for label, url, expect_listed in (("test threat page", WEB_RISK_TEST_URL, True), ("harmless page", "https://example.com/", False)):
+    for label, url, expect_listed in (("test threat page", WEB_RISK_TEST_URL, True), ("harmless page", "https://harmless-test.example/", False)):
         query = urllib.parse.urlencode([("threatTypes", t) for t in link_lookup.THREAT_TYPES] + [("uri", url), ("key", key)])
         try:
             data = link_lookup._get_json(f"{link_lookup.WEB_RISK_URL}?{query}")
@@ -125,6 +142,7 @@ def check_careers(domain: str | None) -> None:
 
 
 def main() -> int:
+    load_local_env()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--careers-domain")
     args = parser.parse_args()
