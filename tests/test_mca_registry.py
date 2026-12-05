@@ -72,6 +72,13 @@ def test_cin_not_found_and_database_missing(mca_db, monkeypatch, tmp_path):
     assert "database is missing" in result["details"]
 
 
+def test_missing_data_gov_key_is_explicit_when_local_snapshot_has_no_match(mca_db, monkeypatch):
+    monkeypatch.delenv("DATA_GOV_IN_API_KEY", raising=False)
+    result = gv.verify_gstin(facts(f"{NAME}\nCIN: U74999DL2016PTC298346\nGSTIN: {GSTIN}"))
+    assert result["status"] == "insufficient_information"
+    assert "DATA_GOV_IN_API_KEY is not configured" in result["details"]
+
+
 def test_pan_initial_mismatch_adds_ten(mca_db):
     # Change the PAN name-initial position, then regenerate a valid GSTIN checksum.
     prefix = list(GSTIN[:14])
