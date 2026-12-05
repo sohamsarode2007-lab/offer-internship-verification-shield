@@ -155,11 +155,11 @@ def test_link_checks_have_a_per_connection_hourly_allowance(api_client, monkeypa
 
 
 def test_config_endpoint_reports_switch(api_client, monkeypatch):
-    assert api_client.get("/config").json() == {"link_lookups": True}
+    assert api_client.get("/config").json() == {"link_lookups": True, "web_lookup": False}
     monkeypatch.setenv("LINK_LOOKUPS", "0")
-    assert api_client.get("/config").json() == {"link_lookups": False}
+    assert api_client.get("/config").json() == {"link_lookups": False, "web_lookup": False}
     monkeypatch.delenv("LINK_LOOKUPS")
-    assert api_client.get("/config").json() == {"link_lookups": True}
+    assert api_client.get("/config").json() == {"link_lookups": True, "web_lookup": False}
 
 
 def test_zero_hop_tls_error_does_not_report_redirect(monkeypatch):

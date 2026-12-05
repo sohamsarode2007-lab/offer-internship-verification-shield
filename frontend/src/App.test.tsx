@@ -35,7 +35,7 @@ async function showResult(data: AnalyzeResponse) {
   return user
 }
 afterEach(cleanup)
-beforeEach(() => { vi.clearAllMocks(); vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: false }); window.history.replaceState({}, '', '/') })
+beforeEach(() => { vi.clearAllMocks(); vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: false, web_lookup: false }); window.history.replaceState({}, '', '/') })
 
 describe('data sources panel', () => {
   const data = { scoring_model: 'rule_based_v2', optional_lookups: { link_lookups: false, careers_page: true },
@@ -73,13 +73,28 @@ describe('how it works wording', () => {
 
 describe('link lookup consent', () => {
   async function home(enabled: boolean) {
-    vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: enabled })
+    vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: enabled, web_lookup: false })
     vi.mocked(api.analyze).mockResolvedValue(payload())
     const user = userEvent.setup()
     render(<App />)
     await user.type(screen.getByLabelText('Paste offer text'), 'Offer https://x.example/a')
     return user
   }
+  it('discloses the web search transfer when only web search is available', async () => {
+    vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: false, web_lookup: true })
+    vi.mocked(api.analyze).mockResolvedValue(payload())
+    const user = userEvent.setup()
+    render(<App />)
+    await user.type(screen.getByLabelText('Paste offer text'), 'Offer text')
+    const box = await screen.findByRole('checkbox')
+    expect((box as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByText(/search the web about the sender/)).toBeInTheDocument()
+    expect(screen.getByText(/Tavily/)).toBeInTheDocument()
+    expect(screen.queryByText(/Google Web Risk/)).toBeNull()
+    await user.click(box)
+    await user.click(screen.getByRole('button', { name: 'Check offer' }))
+    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer text', null)
+  })
   it('shows no consent box when the server has the feature off', async () => {
     await home(false)
     expect(screen.queryByRole('checkbox')).toBeNull()

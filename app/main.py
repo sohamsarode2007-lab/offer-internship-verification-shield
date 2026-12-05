@@ -107,8 +107,8 @@ def health_check():
 @app.get("/config")
 def public_config():
     """What the page may offer. Flags only; no secrets."""
-    from app.services import link_lookup
-    return {"link_lookups": link_lookup.is_enabled()}
+    from app.services import link_lookup, web_lookup
+    return {"link_lookups": link_lookup.is_enabled(), "web_lookup": web_lookup.enabled()}
 
 
 @app.get("/sources")
