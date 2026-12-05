@@ -18,3 +18,12 @@ def test_registrable_domain_of_a_bare_public_suffix_does_not_crash():
 def test_two_brazilian_subdomains_share_a_registrable_domain_but_two_companies_do_not():
     from app.services.domain_verification import registrable_domain
     assert registrable_domain("a.firm-one.com.br")[0] != registrable_domain("a.firm-two.com.br")[0]
+
+
+def test_separate_sites_on_shared_hosting_are_not_grouped_together():
+    from app.services.domain_verification import registrable_domain
+    assert registrable_domain("recruiter-a.github.io") == ("recruiter-a.github.io", "recruiter-a")
+    assert registrable_domain("recruiter-b.github.io")[0] != registrable_domain("recruiter-a.github.io")[0]
+    assert registrable_domain("jobs.foo.blogspot.com")[0] == "foo.blogspot.com"
+    assert registrable_domain("foo.blogspot.com")[0] != registrable_domain("bar.blogspot.com")[0]
+    assert registrable_domain("www.acme-careers.vercel.app")[0] == "acme-careers.vercel.app"

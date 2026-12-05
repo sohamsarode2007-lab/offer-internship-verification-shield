@@ -57,7 +57,7 @@ _resolver = _make_resolver()
 HOSTNAME_RE = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 
 # Second-level suffixes under which the registrable domain has three labels.
-_SUFFIXES = PublicSuffixList(only_icann=True)
+_SUFFIXES = PublicSuffixList()
 
 # Brand -> official registrable domains. Only widely known corporate domains.
 BRAND_OFFICIAL_DOMAINS = {
