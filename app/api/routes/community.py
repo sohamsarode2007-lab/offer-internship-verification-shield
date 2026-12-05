@@ -99,7 +99,7 @@ def dispute(request: Request, payload: DisputeRequest, db: Session = Depends(get
         raise HTTPException(400, "unsupported indicator type")
     if "@" not in payload.contact_email:
         raise HTTPException(400, "valid contact email required")
-    current, _ = cr._pepper_config()
+    current, previous = cr._pepper_config()
     if not current:
         raise HTTPException(503, "dispute intake is temporarily unavailable")
     version, pepper = current
@@ -110,7 +110,7 @@ def dispute(request: Request, payload: DisputeRequest, db: Session = Depends(get
     digest = cr._digest(kind, normalized, pepper)
     # Caps on open disputes: one address or one indicator cannot hold the review queue or hide a warning indefinitely.
     open_rows = db.query(CommunityDispute).filter(CommunityDispute.resolved_at.is_(None),
-        CommunityDispute.created_at > cr.active_dispute_cutoff())
+        CommunityDispute.created_at > cr.active_dispute_cutoff(), CommunityDispute.key_version == version)
     email_key = payload.contact_email.strip().casefold()
     if open_rows.filter(func.lower(CommunityDispute.contact_email) == email_key).count() >= cr.MAX_ACTIVE_DISPUTES_PER_EMAIL:
         raise HTTPException(429, "this address already has the maximum number of open disputes")
@@ -119,11 +119,13 @@ def dispute(request: Request, payload: DisputeRequest, db: Session = Depends(get
     same_domain = (kind == "domain" and
                    payload.contact_email.rsplit("@", 1)[1].casefold().rstrip(".") == normalized)
     raw_token = secrets.token_urlsafe(32) if same_domain else None
-    dispute_row = CommunityDispute(indicator_type=kind, digest=digest, key_version=version,
-        contact_email=payload.contact_email, reason=payload.reason_code, domain_verified=False,
-        verification_token_hash=hashlib.sha256(raw_token.encode()).hexdigest() if raw_token else None,
-        verification_expires_at=cr._utcnow() + timedelta(hours=24) if raw_token else None)
-    db.add(dispute_row)
+    token_hash = hashlib.sha256(raw_token.encode()).hexdigest() if raw_token else None
+    expires = cr._utcnow() + timedelta(hours=24) if raw_token else None
+    # One row per key version still accepted for matching, so the dispute covers reports stored before a key rotation.
+    for row_version, row_pepper in [(version, pepper), *previous.items()]:
+        db.add(CommunityDispute(indicator_type=kind, digest=cr._digest(kind, normalized, row_pepper), key_version=row_version,
+            contact_email=payload.contact_email, reason=payload.reason_code, domain_verified=False,
+            verification_token_hash=token_hash, verification_expires_at=expires))
     db.commit()
     if raw_token:
         try:
@@ -140,13 +142,14 @@ def dispute(request: Request, payload: DisputeRequest, db: Session = Depends(get
 def verify_dispute(request: Request, payload: VerifyRequest, db: Session = Depends(get_db)):
     """POST with the code in the body: a code in a URL would end up in access logs and browser history."""
     token_hash = hashlib.sha256(payload.token.encode()).hexdigest()
-    row = db.query(CommunityDispute).filter_by(verification_token_hash=token_hash,
-        domain_verified=False).filter(CommunityDispute.verification_expires_at > cr._utcnow()).first()
-    if not row:
+    rows = db.query(CommunityDispute).filter_by(verification_token_hash=token_hash,
+        domain_verified=False).filter(CommunityDispute.verification_expires_at > cr._utcnow()).all()
+    if not rows:
         raise HTTPException(400, "invalid or expired verification link")
-    row.domain_verified = True
-    row.verification_token_hash = None
-    row.verification_expires_at = None
+    for row in rows:
+        row.domain_verified = True
+        row.verification_token_hash = None
+        row.verification_expires_at = None
     db.commit()
     return {"status": "domain_verified", "message": "Domain is suppressed while the dispute is under review."}
 
