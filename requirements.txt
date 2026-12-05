@@ -22,6 +22,7 @@ psycopg2-binary>=2.9.6
 dnspython>=2.4
 python-whois>=0.9
 rapidfuzz>=3.0
+publicsuffixlist>=1.0   # bundles the Public Suffix List; no network use
 
 # Ingestion / OCR
 numpy>=1.24

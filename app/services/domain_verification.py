@@ -27,6 +27,7 @@ from typing import Dict, Any, Union, Optional, List, Tuple
 
 import dns.exception
 import dns.resolver
+from publicsuffixlist import PublicSuffixList
 from rapidfuzz.distance import Levenshtein
 
 from app.utils.field_utils import get_field_value
@@ -56,11 +57,7 @@ _resolver = _make_resolver()
 HOSTNAME_RE = re.compile(r"^(?=.{4,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
 
 # Second-level suffixes under which the registrable domain has three labels.
-MULTI_LABEL_SUFFIXES = {
-    "co.in", "ac.in", "gov.in", "net.in", "org.in", "edu.in", "res.in", "nic.in",
-    "firm.in", "gen.in", "ind.in", "mil.in",
-    "co.uk", "ac.uk", "org.uk", "gov.uk", "com.au", "net.au", "org.au", "co.jp", "com.sg",
-}
+_SUFFIXES = PublicSuffixList(only_icann=True)
 
 # Brand -> official registrable domains. Only widely known corporate domains.
 BRAND_OFFICIAL_DOMAINS = {
@@ -114,12 +111,12 @@ ALL_OFFICIAL_DOMAINS = set().union(*BRAND_OFFICIAL_DOMAINS.values())
 
 def registrable_domain(host: str) -> Tuple[str, str]:
     """Return (registrable_domain, registrable_label), e.g. careers.tcs-x.co.in -> (tcs-x.co.in, tcs-x)."""
-    labels = host.split(".")
-    if len(labels) >= 3 and ".".join(labels[-2:]) in MULTI_LABEL_SUFFIXES:
-        reg = labels[-3:]
-    else:
-        reg = labels[-2:]
-    return ".".join(reg), reg[0]
+    host = host.strip().strip(".").lower()
+    registrable = _SUFFIXES.privatesuffix(host)
+    if registrable is None:
+        labels = host.split(".")
+        registrable = ".".join(labels[-2:])
+    return registrable, registrable.split(".")[0]
 
 
 def find_lookalike(host: str) -> Optional[str]:
