@@ -35,3 +35,26 @@ def test_snapshot_mismatch_and_absence_are_nonconclusive(tmp_path, monkeypatch):
 def test_missing_snapshot_gracefully_skips(tmp_path, monkeypatch):
     monkeypatch.setenv("LLPIN_SNAPSHOT_PATH", str(tmp_path / "absent.csv"))
     assert llpin_snapshot.lookup("AAA-1234", "Quillmere Analytics LLP") is None
+
+
+def test_displayed_result_carries_attribution_with_source_and_licence_links(tmp_path, monkeypatch):
+    from app.services import fact_extraction as fe
+    from app.services import gstin_verification as gv
+
+    path = tmp_path / "snapshot.csv"
+    _snapshot(path)
+    monkeypatch.setenv("LLPIN_SNAPSHOT_PATH", str(path))
+    facts = fe.extract_facts("Quillmere Analytics LLP offers you an internship. LLPIN AAA-1234.")
+    details = gv.verify_gstin(facts)["details"]
+    assert llpin_snapshot.ATTRIBUTION in details
+    assert llpin_snapshot.SOURCE_URL in details
+    assert llpin_snapshot.LICENSE_URL in details
+
+
+def test_no_attribution_is_shown_when_the_snapshot_is_not_used(tmp_path, monkeypatch):
+    from app.services import fact_extraction as fe
+    from app.services import gstin_verification as gv
+
+    monkeypatch.setenv("LLPIN_SNAPSHOT_PATH", str(tmp_path / "absent.csv"))
+    facts = fe.extract_facts("Quillmere Analytics LLP offers you an internship. LLPIN AAA-1234.")
+    assert llpin_snapshot.LICENSE_URL not in gv.verify_gstin(facts)["details"]

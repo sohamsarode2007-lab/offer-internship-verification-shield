@@ -418,7 +418,7 @@ def verify_gstin(facts: Dict[str, Any]) -> Dict[str, Any]:
         if not llpin_problems:
             snapshot = llpin_snapshot.lookup(llpin, claimed_company)
             if snapshot:
-                consistency_notes.append(snapshot["message"] + " " + llpin_snapshot.ATTRIBUTION)
+                consistency_notes.append(snapshot["message"] + " " + llpin_snapshot.ATTRIBUTION_NOTICE)
     if pan:
         problems += _pan_problems(pan, claimed_company, gstin)
     if udyam:
