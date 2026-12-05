@@ -33,7 +33,7 @@ button:hover:not(:disabled) { background: var(--white); }
 button:disabled { cursor: not-allowed; opacity: .55; }
 .secondaryButton { border-color: var(--graphite); background: var(--basalt); color: var(--platinum); }
 .secondaryButton:hover:not(:disabled) { background: var(--graphite); }
-.textButton { min-height: 36px; padding: 5px 8px; border: 0; background: var(--obsidian); color: var(--platinum); text-decoration: underline; text-underline-offset: 3px; font-weight: 400; }
+.textButton { min-height: 44px; min-width: 44px; padding: 5px 8px; border: 0; background: var(--obsidian); color: var(--platinum); text-decoration: underline; text-underline-offset: 3px; font-weight: 400; }
 .textButton:hover:not(:disabled) { background: var(--graphite); }
 .error { margin: 16px 0 0; padding: 12px; border-inline-start: 2px solid var(--platinum); color: var(--platinum); }
 .samples { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 22px; color: var(--steel); font-size: 14px; }
@@ -77,10 +77,10 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .complaint { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--graphite); }
 .complaint > p { color: var(--steel); line-height: 1.55; }
 .modalBackdrop { position: fixed; z-index: 10; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--obsidian); }
-.dialog { position: relative; width: min(620px, 100%); max-height: min(88vh, 800px); overflow-y: auto; padding: 32px; border: 1px solid var(--graphite); background: var(--basalt); }
+.dialog { position: relative; width: min(620px, 100%); max-height: min(88vh, 800px); max-height: min(88dvh, 800px); overflow-y: auto; padding: 32px; border: 1px solid var(--graphite); background: var(--basalt); }
 .dialog h2 { margin: 0 70px 12px 0; font: 400 32px/1.1 var(--font-display); }
 .dialog > p { line-height: 1.5; }
-.closeButton { position: absolute; top: 20px; right: 20px; min-height: 36px; padding: 6px 10px; border-color: var(--graphite); background: var(--basalt); color: var(--platinum); }
+.closeButton { position: absolute; top: 20px; right: 20px; min-height: 44px; min-width: 44px; padding: 6px 10px; border-color: var(--graphite); background: var(--basalt); color: var(--platinum); }
 .indicators { margin: 20px 0 10px; padding: 14px; border: 1px solid var(--graphite); }
 .indicators legend { padding-inline: 6px; color: var(--platinum); }
 .indicators label { display: grid; grid-template-columns: 20px 1fr auto; gap: 10px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--graphite); }
