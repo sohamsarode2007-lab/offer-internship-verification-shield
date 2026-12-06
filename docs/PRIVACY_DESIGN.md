@@ -229,6 +229,9 @@ purpose, retention, third-party sender data, disputes, withdrawal, and rights
 handling. Removing raw offer text does not by itself establish that stored
 data is outside privacy law.
 
+Status: the owner reports an informal lawyer review on 2026-12-05 with no objection; no written opinion or scope is
+recorded (see docs/JUDGMENT_CALLS.md entry 74).
+
 Community matches are not independently verified findings. Thresholds and
 consent do not guarantee that reports describe scams or represent distinct
 people. Students should treat a match as a warning to verify independently,

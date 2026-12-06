@@ -1,6 +1,6 @@
 """Source freshness panel and the daily request budget. Fictional data only."""
 import sqlite3
-from datetime import date
+from datetime import date, datetime, timezone
 
 import pytest
 
@@ -96,7 +96,35 @@ def test_web_risk_is_skipped_when_budget_spent(monkeypatch):
 def test_sources_endpoint(api_client):
     body = api_client.get("/sources").json()
     assert body["scoring_model"] == "rule_based_v2"
-    assert {s["id"] for s in body["sources"]} == {"company_registry", "employer_advisories"}
+    assert {s["id"] for s in body["sources"]} == {"company_registry", "employer_advisories", "institution_table", "llpin_snapshot"}
     assert body["request_budgets"][0]["id"] == "web_risk"
     assert body["request_budgets"][0]["status"] == "available"
     assert "used_today" not in body["request_budgets"][0] and "daily_limit" not in body["request_budgets"][0]
+
+
+def test_institution_table_reports_its_oldest_read_date(monkeypatch):
+    monkeypatch.setattr(sf.institution_match, "_table", lambda: [{"verified_on": "2026-11-01"}, {"verified_on": "2026-02-01"}])
+    entry = sf._institutions(TODAY)
+    assert entry["updated"] == "2026-02-01" and entry["status"] == "stale"
+    monkeypatch.setattr(sf.institution_match, "_table", lambda: [{"verified_on": "2026-11-20"}])
+    assert sf._institutions(TODAY)["status"] == "current"
+    monkeypatch.setattr(sf.institution_match, "_table", lambda: [{}])
+    assert sf._institutions(TODAY)["status"] == "unknown"
+
+
+def test_llpin_snapshot_is_unknown_when_absent_and_dated_when_present(tmp_path, monkeypatch):
+    import os
+    monkeypatch.setenv("LLPIN_SNAPSHOT_PATH", str(tmp_path / "none.csv"))
+    absent = sf._llpin(TODAY)
+    assert absent["status"] == "unknown" and absent["updated"] is None and "not run" in absent["detail"]
+    present = tmp_path / "llpin.csv"
+    present.write_text("x")
+    stamp = datetime(2026, 11, 20, tzinfo=timezone.utc).timestamp()
+    os.utime(present, (stamp, stamp))
+    monkeypatch.setenv("LLPIN_SNAPSHOT_PATH", str(present))
+    entry = sf._llpin(TODAY)
+    assert entry["updated"] == "2026-11-20" and entry["status"] == "current"
+    assert "says nothing about whether the LLP exists" in entry["detail"]
+    stamp = datetime(2026, 1, 1, tzinfo=timezone.utc).timestamp()
+    os.utime(present, (stamp, stamp))
+    assert sf._llpin(TODAY)["status"] == "stale"

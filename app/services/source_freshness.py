@@ -13,7 +13,7 @@ from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from app.services import brand_advisories, link_lookup, request_budget, web_lookup
+from app.services import brand_advisories, institution_match, link_lookup, llpin_snapshot, request_budget, web_lookup
 from app.services.risk_scoring import SCORING_MODEL
 
 REGISTRY_STALE_DAYS = 90
@@ -67,9 +67,37 @@ def _advisories(today: date) -> Dict[str, Any]:
             "detail": f"{len(brand_advisories.load_advisories())} employers; the date shown is the oldest page read."}
 
 
+def _institutions(today: date) -> Dict[str, Any]:
+    table = institution_match._table()
+    dates = [d for d in (_parse(i.get("verified_on")) for i in table) if d]
+    oldest = min(dates) if dates else None
+    age = _age_days(oldest, today)
+    return {"id": "institution_table", "name": "Institution website domains (read by hand)",
+            "updated": oldest.isoformat() if oldest else None, "age_days": age,
+            "status": "unknown" if age is None else "stale" if age > ADVISORY_STALE_DAYS else "current",
+            "detail": f"{len(table)} institutions; the date shown is the oldest page read. "
+                      "An institution that is not in the table is not judged either way."}
+
+
+def _llpin(today: date) -> Dict[str, Any]:
+    entry: Dict[str, Any] = {"id": "llpin_snapshot", "name": "LLP registrations 2023-2024 (India Data Portal snapshot)",
+                             "updated": None, "age_days": None, "status": "unknown",
+                             "detail": "No snapshot is downloaded, so LLPIN lookups were not run."}
+    path = Path(os.getenv("LLPIN_SNAPSHOT_PATH", str(llpin_snapshot.DEFAULT_PATH)))
+    if not path.is_file():
+        return entry
+    saved = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).date()
+    age = _age_days(saved, today)
+    entry.update(updated=saved.isoformat(), age_days=age,
+                 status="stale" if age > REGISTRY_STALE_DAYS else "current",
+                 detail="The date shown is when the file was saved on this machine. It lists only LLPs registered "
+                        "in 2023-2024, so an LLPIN that is not in it says nothing about whether the LLP exists.")
+    return entry
+
+
 def build_sources(today: Optional[date] = None) -> Dict[str, Any]:
     today = today or datetime.now(timezone.utc).date()
-    sources: List[Dict[str, Any]] = [_registry(today), _advisories(today)]
+    sources: List[Dict[str, Any]] = [_registry(today), _advisories(today), _institutions(today), _llpin(today)]
     # Only available/paused is shown: exact usage would tell outsiders how close the free quota is to running out.
     budgets = [{"id": name, "status": "available" if request_budget.used(name) < request_budget.limit(name) else "paused"}
                for name in request_budget.DEFAULTS]

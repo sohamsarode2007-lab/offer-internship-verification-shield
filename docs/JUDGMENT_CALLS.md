@@ -558,7 +558,7 @@ Status: **open** = not reviewed yet.
     still a word list, but a stable one. The rules are my design from the research notes, with no published
     standard and untested thresholds. EC14 (an Amazon display name from an unrelated domain) still scores as before only
     because the display name matches none of the domain's letters.
-64. **Live web search is on by default when a key is set (open, needs your review and a lawyer's read).** The domain
+64. **Live web search is on by default when a key is set (owner reviewed 2026-12-05; see entry 74).** The domain
     and (with a legal suffix) the company name are sent to Tavily on every check without a click. Tavily's terms bar
     storing or caching its content and I found no stated processing region, query-retention terms or DPA text, so nothing
     from results is stored or logged and the free tier should be assumed to log queries. Weight +15 is a guess. Fraud
@@ -569,7 +569,7 @@ Status: **open** = not reviewed yet.
     institutions whose own sites could be opened and named them. The +25 weight is a guess. The check
     reads the sender's domain only; it does not look at institution names in the letter's body.
 
-66. **Every optional lookup is on by default (open, needs your review and a lawyer's read).** `LINK_LOOKUPS`,
+66. **Every optional lookup is on by default (owner reviewed 2026-12-05; see entry 74).** `LINK_LOOKUPS`,
     `INFRA_AGE_LOOKUPS`, `CAREERS_PAGE_LOOKUPS`, `WEB_LOOKUP` and `RDAP_LOOKUPS` are on unless set to 0, false, off or no, and the link
     consent box is pre-ticked. This was your instruction for a GitHub-only project run locally. Link lookups therefore send
     minimised links to Google Web Risk without a click unless the person unticks the box; a pre-ticked box is weaker
@@ -594,3 +594,17 @@ Status: **open** = not reviewed yet.
     dispute state, and the data is small), dropping the unused `offers` columns (a schema change for no user benefit),
     deleting the planning `.docx` files (yours to decide), and a spoken "Copied" notice (the result section is already a
     polite live region).
+
+74. **Legal review status (owner statement, 2026-12-05).** The owner reports that a lawyer looked at the project and had
+    no objection. No written opinion is in the repository and the scope of the review is not recorded, so this file
+    cannot say which points it covered. Entries 64 and 66 are marked reviewed on that basis. The wording in
+    `docs/PRIVACY_DESIGN.md` ("Honest limits and legal review") is unchanged. Add the lawyer's written opinion, or
+    its date and scope, here when available.
+
+75. **Research suggestions (six): what was built and what was not (open, needs your review).** Built: the data-sources panel now
+    covers the institution table and LLP snapshot with dates and coverage limits, the per-check freshness text no longer
+    carries a hand-typed date, the README says no accuracy rate is claimed, and each check in the Evidence table and the downloaded report now states how fresh its data is and what its result does not establish (`limits` in `evidence_meta`). Already present: per-check source,
+    freshness and confidence, per-evidence next steps in the checklist, and result advice to confirm the employer through contact details found independently (`build_user_guidance`); the dispute and withdraw pages are the correction path. Not built: a human review queue before
+    reports become public (public output is already limited to aggregate thresholds; a queue needs new storage and a
+    reviewer), and links to employers' own offer checkers (a hand-kept table of URLs, which this project is moving
+    away from; the URLs were not opened here). Revisit if a reviewer or a verified employer list becomes available.

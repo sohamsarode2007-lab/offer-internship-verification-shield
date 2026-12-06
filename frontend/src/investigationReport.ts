@@ -31,7 +31,7 @@ export function buildInvestigationReport(result: AnalyzeResponse, generatedAt: D
 
   if (result.evidence_meta?.length) {
     add('## Where each check comes from', '')
-    list(result.evidence_meta.map(m => `${m.check_name}: source ${m.source}; effect on score: ${m.affects}; confidence ${m.confidence}; freshness ${m.freshness}; rule version ${m.rule_version}; checked ${m.checked_at}`))
+    list(result.evidence_meta.map(m => `${m.check_name}: source ${m.source}; effect on score: ${m.affects}; confidence ${m.confidence}; freshness ${m.freshness}; what it does not establish: ${m.limits ?? 'not stated'}; rule version ${m.rule_version}; checked ${m.checked_at}`))
     add('')
   }
 

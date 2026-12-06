@@ -4,6 +4,9 @@ FastAPI backend for rule-based checks of Indian job and internship offers. The
 `rule_based_v2` score combines domain and registration checks with payment-demand
 detection. It does not use a production ML model.
 
+The score is a rule-based triage aid. Its weights have not been validated against an independently labelled,
+consented set of real offers (see `docs/INDEPENDENT_TEST_SET.md`), so no accuracy, false-alarm or miss rate is claimed.
+
 ## Local setup
 
 ### Windows quick start

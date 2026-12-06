@@ -454,6 +454,13 @@ describe('add evidence and check again', () => {
       }))
       expect(screen.getByText(/Source: DNS lookup · affects the score · confidence: medium/)).toBeInTheDocument()
     })
+    it('shows how fresh the data is and what the result does not establish', async () => {
+      await showResult(payload({
+        checks: [{ check_name: 'domain_verification', status: 'pass', score: 0, details: 'ok' }],
+        evidence_meta: [{ check_name: 'domain_verification', source: 'dns_lookup', affects: 'score', confidence: 'medium', freshness: 'live at check time', limits: 'It does not show that the sender works for the company.', rule_version: 'rule_based_v2', checked_at: '2026-11-19T09:00:00Z' }],
+      }))
+      expect(screen.getByText(/Data: live at check time\. It does not show that the sender works for the company\./)).toBeInTheDocument()
+    })
     it('says "not enough to tell" for an unknown check', async () => {
       await showResult(payload({
         checks: [{ check_name: 'gstin_verification', status: 'insufficient_information', score: null, details: 'none' }],

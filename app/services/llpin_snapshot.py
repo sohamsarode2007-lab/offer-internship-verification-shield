@@ -11,6 +11,7 @@ SOURCE_URL = f"https://ckandev.indiadataportal.com/dataset/company-registrations
 ATTRIBUTION = ("Contains information from Limited Liability Partnership(LLPs) Company Registrations, "
                "India Data Portal, available under the ODC Attribution License.")
 LICENSE_URL = "https://opendatacommons.org/licenses/by/1-0/"
+ATTRIBUTION_NOTICE = f"{ATTRIBUTION} Source: {SOURCE_URL} Licence: {LICENSE_URL}"
 DEFAULT_PATH = Path(__file__).resolve().parents[2] / "data" / "llpin_snapshot.csv"
 
 
