@@ -187,7 +187,7 @@ def verify_sender_authentication(parsed: Dict[str, Any], body_facts: Dict[str, A
     hard_auth_fail = dmarc_status == "fail" or (dmarc_status is None and spf_status == "fail" and dkim_status == "fail")
     if hard_auth_fail:
         points += 30
-        signals.append("provider authentication failed (+30)")
+        signals.append("the uploaded file reports that provider authentication failed; the file was not verified, so this is taken as reported (+30)")
 
     reply_domain = parsed.get("reply_domain")
     if domain and reply_domain and not is_free_mailbox(domain):

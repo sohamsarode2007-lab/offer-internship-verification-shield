@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { analyze, loadConfig, loadDashboard, loadSources, SENDERS_CSV_URL, submitDispute, submitReport, verifyDispute, WEEKLY_CSV_URL, withdrawReport } from './api/client'
 import { buildInvestigationReport } from './investigationReport'
-import { CONSENT_TEXT, CONSENT_VERSION, LINK_CONSENT_TEXT } from './consent'
+import { CONSENT_TEXT, CONSENT_VERSION, LINK_CONSENT_TEXT, WEB_CONSENT_TEXT } from './consent'
 import type { AnalyzeResponse, CheckResult, DisputeRequest, InstitutionDashboard, ReportableIndicator, RiskBand, ScamCategory, TopSender } from './api/types'
 import styles from './App.module.css'
 import { RiskDial } from './RiskDial'
@@ -41,7 +41,8 @@ function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitt
   const [error, setError] = useState('')
   const [linkOffer, setLinkOffer] = useState(false)
   const [linkConsent, setLinkConsent] = useState(true)
-  useEffect(() => { let live = true; loadConfig().then(c => { if (live) setLinkOffer(c.link_lookups) }); return () => { live = false } }, [])
+  const [offers, setOffers] = useState({ links: false, web: false })
+  useEffect(() => { let live = true; loadConfig().then(c => { if (live) setLinkOffer(c.link_lookups || c.web_lookup); setOffers({ links: c.link_lookups, web: c.web_lookup }) }); return () => { live = false } }, [])
   const fileInputId = useId()
   const textRef = useRef<HTMLTextAreaElement>(null)
   const [payMode, setPayMode] = useState(false)
@@ -72,8 +73,8 @@ function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitt
           {pickNote && <p className={styles.help} role="status">{pickNote}</p>}{files.length > 0 && <p className={styles.selectedFile}>Selected: {files.map(f => f.name).join(', ')}</p>}
         </div>
       </div>
-      {linkOffer && <label className={styles.consent}><input type="checkbox" checked={linkConsent} onChange={e => setLinkConsent(e.target.checked)} disabled={busy}/><span>{LINK_CONSENT_TEXT}</span></label>}
-      <div className={styles.submitLine}><button type="submit" disabled={busy} aria-busy={busy}>{busy ? <>Checking<span className={styles.checkingDots} aria-hidden="true">•••</span></> : 'Check offer'}</button><p>We don’t store your offer or your personal details. Only the result is kept.</p></div>
+      {linkOffer && <label className={styles.consent}><input type="checkbox" checked={linkConsent} onChange={e => setLinkConsent(e.target.checked)} disabled={busy}/><span>{[offers.links && LINK_CONSENT_TEXT, offers.web && WEB_CONSENT_TEXT].filter(Boolean).join(' ')}</span></label>}
+      <div className={styles.submitLine}><button type="submit" disabled={busy} aria-busy={busy}>{busy ? <>Checking<span className={styles.checkingDots} aria-hidden="true">•••</span></> : 'Check offer'}</button><p>We don’t store your offer or your personal details. Only the result and one anonymous count (week, result and scam category) are kept.</p></div>
       {error && <p className={styles.error} role="alert">{error}</p>}
     </form>
   </section>

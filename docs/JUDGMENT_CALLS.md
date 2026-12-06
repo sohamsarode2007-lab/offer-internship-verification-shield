@@ -608,3 +608,16 @@ Status: **open** = not reviewed yet.
     reports become public (public output is already limited to aggregate thresholds; a queue needs new storage and a
     reviewer), and links to employers' own offer checkers (a hand-kept table of URLs, which this project is moving
     away from; the URLs were not opened here). Revisit if a reviewer or a verified employer list becomes available.
+
+76. **Audit findings fixed or answered (open, needs your review).**
+    Fixed: reports from older consent versions no longer affect scoring (this also drops them from indicator matching,
+    so any future consent bump stops all older reports counting); web search now needs the same per-check box as link
+    lookups, and the box names Tavily (the box stays pre-ticked, as you decided); resolved disputes are kept 12 months
+    after resolution and only unresolved ones are deleted at 180 days; a new dispute is stored once per accepted key
+    version (disputes made before this change cover only the key version current at the time); registrable domains
+    come from the Public Suffix List (including its hosting-provider section, so each github.io or blogspot.com site is separate) through the `publicsuffixlist` package; the home page now mentions
+    the anonymous trend count; the unverified-file wording for reported authentication failures.
+    Not changed: a reported authentication failure still scores +30, because the only person who can put a failure into
+    an uploaded file is the person uploading it, and it is now labelled unverified. Scaling limits and the aggregate and
+    poisoning limits are documented, not solved. Not run here: the Docker build, production proxy behaviour and live
+    lookups.

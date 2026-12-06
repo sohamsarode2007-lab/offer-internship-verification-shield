@@ -559,3 +559,30 @@ def test_a_lookup_refreshes_last_seen_only_when_it_is_over_a_day_old(db, monkeyp
     db.query(cr.CommunityReport).update({"last_seen_at": old}); db.commit()
     cr.lookup_community(db, [upi], LINK_SIG)
     assert all(r.last_seen_at.replace(tzinfo=None) > old.replace(tzinfo=None) for r in db.query(cr.CommunityReport))
+
+
+def test_a_resolved_dispute_is_kept_for_twelve_months_after_resolution(db):
+    now = cr._utcnow()
+    def dispute(digest, created_days_ago, resolved_days_ago):
+        db.add(CommunityDispute(indicator_type="upi", digest=digest, key_version=7, contact_email="legal@acme.example",
+            reason="r", created_at=now - timedelta(days=created_days_ago),
+            resolved_at=None if resolved_days_ago is None else now - timedelta(days=resolved_days_ago)))
+    dispute("a" * 64, cr.DISPUTE_KEEP_DAYS + 1, 5)        # created long ago, resolved days ago: kept
+    dispute("b" * 64, cr.DISPUTE_KEEP_DAYS + 1, None)     # unresolved past the keep period: deleted
+    dispute("c" * 64, 500, 366)                           # resolved over 12 months ago: deleted
+    db.commit()
+    cr.purge_expired(db)
+    assert {d.digest for d in db.query(CommunityDispute)} == {"a" * 64}
+
+
+def test_reports_from_an_older_consent_version_do_not_affect_scores(db):
+    text = "Acme offers a role and asks candidates to submit fees before joining the company."
+    sig = cr.minhash_signature(text)
+    item = candidate()
+    for _ in range(3):
+        store_report(db, item, text)
+    assert cr.lookup_community(db, [item], sig)["risk_points"] > 0
+    assert cr.lookup_community(db, [], sig)["risk_points"] == 25                  # template match counts today
+    db.query(CommunityReport).update({"consent_version": cr.CONSENT_VERSION - 1}); db.commit()
+    assert cr.lookup_community(db, [item], sig)["risk_points"] == 0               # indicator and template matches both ignored
+    assert cr.lookup_community(db, [], sig)["risk_points"] == 0

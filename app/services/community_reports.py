@@ -380,7 +380,8 @@ def lookup_community(db: Session, indicators: list[dict], signature: list[int]):
             CommunityIndicator.indicator_type == item["indicator_type"],
             or_(*[and_(CommunityIndicator.digest == d, CommunityIndicator.key_version == v) for v, d in wanted]),
         ).all()
-        live = [m for m in matches if not m.report.is_demo and not m.report.withdrawn]
+        live = [m for m in matches if not m.report.is_demo and not m.report.withdrawn
+                and m.report.consent_version == CONSENT_VERSION]
         reports = {m.report_id for m in live}
         if not reports:
             continue
@@ -424,7 +425,7 @@ def lookup_community(db: Session, indicators: list[dict], signature: list[int]):
         ).all()
     } if bands else set()
     for report in db.query(CommunityReport).filter(CommunityReport.id.in_(candidate_ids), CommunityReport.withdrawn.is_(False)).all() if candidate_ids else []:
-        if report.is_demo:
+        if report.is_demo or report.consent_version != CONSENT_VERSION:
             continue
         old_signature = json.loads(report.signature)
         score = similarity(signature, old_signature)
@@ -449,8 +450,8 @@ def purge_expired(db: Session, now: datetime | None = None):
         db.delete(report)
     db.query(CommunityDispute).filter(CommunityDispute.resolved_at.is_not(None),
         CommunityDispute.resolved_at < now - timedelta(days=365)).delete(synchronize_session=False)
-    db.query(CommunityDispute).filter(CommunityDispute.created_at < now - timedelta(days=DISPUTE_KEEP_DAYS)
-        ).delete(synchronize_session=False)
+    db.query(CommunityDispute).filter(CommunityDispute.resolved_at.is_(None),
+        CommunityDispute.created_at < now - timedelta(days=DISPUTE_KEEP_DAYS)).delete(synchronize_session=False)
     # Stored analysis results (score and per-check outcome; never offer text) are not kept forever.
     from app.models.models import Offer
     # ORM delete (not a bulk delete) so the per-check rows go too, whether or not the database enforces foreign keys.

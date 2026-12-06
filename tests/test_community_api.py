@@ -163,3 +163,31 @@ def test_stats_and_verify_routes_are_rate_limited(api_client):
     finally:
         limiter.reset()
         limiter.enabled = False
+
+
+def test_a_dispute_covers_every_key_version_still_accepted(api_client, monkeypatch):
+    import uuid
+    from app.db.database import get_db
+    from app.main import app
+    from app.models.models import CommunityDispute
+    monkeypatch.setattr(community_reports, "_pepper_config", lambda: ((2, "new-secret"), {1: "old-secret"}))
+    value = f"pay{uuid.uuid4().hex[:10]}@ybl"
+    body = {"indicator_type": "upi", "value": value, "contact_email": f"legal{uuid.uuid4().hex[:8]}@acme.example",
+            "reason_code": "reported_in_error"}
+    assert api_client.post("/disputes", json=body).status_code == 200
+    db = next(app.dependency_overrides[get_db]())
+    normalized = community_reports.normalize("upi", value)
+    expected = {2: community_reports._digest("upi", normalized, "new-secret"),
+                1: community_reports._digest("upi", normalized, "old-secret")}
+    rows = {r.key_version: r.digest for r in db.query(CommunityDispute).filter(
+        CommunityDispute.digest.in_(list(expected.values())))}
+    assert rows == expected
+
+
+def test_rotation_does_not_shrink_the_open_dispute_limit_per_address(api_client, monkeypatch):
+    import uuid
+    monkeypatch.setattr(community_reports, "_pepper_config", lambda: ((2, "new-secret"), {1: "old-secret"}))
+    email = f"legal{uuid.uuid4().hex[:8]}@acme.example"
+    statuses = [api_client.post("/disputes", json={"indicator_type": "upi", "value": f"pay{n}{uuid.uuid4().hex[:8]}@ybl",
+        "contact_email": email, "reason_code": "reported_in_error"}).status_code for n in range(4)]
+    assert statuses == [200, 200, 200, 429]

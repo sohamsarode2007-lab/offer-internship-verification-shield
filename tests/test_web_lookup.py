@@ -111,3 +111,21 @@ def test_a_payment_demand_still_forces_high_risk_with_it():
 
 def test_a_pass_result_adds_nothing():
     assert total([{"check_name": "web_lookup", "status": "pass", "score": 100.0, "details": "x"}])["overall_risk_score"] == 40
+
+
+def test_web_search_runs_only_when_the_request_allows_online_lookups(api_client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(wl, "lookup", lambda facts, domain: calls.append(domain))
+    body = {"text": "Offer from Quillmere Analytics Limited. Contact hr@quillmere.example."}
+    api_client.post("/analyze", data=body)
+    assert calls == []
+    api_client.post("/analyze", data={**body, "link_lookups": "true"})
+    assert calls == ["quillmere.example"]
+
+
+def test_config_reports_whether_web_search_is_available(api_client, monkeypatch):
+    monkeypatch.setenv("TAVILY_API_KEY", "k")
+    monkeypatch.setenv("WEB_LOOKUP", "1")
+    assert api_client.get("/config").json()["web_lookup"] is True
+    monkeypatch.setenv("WEB_LOOKUP", "0")
+    assert api_client.get("/config").json()["web_lookup"] is False

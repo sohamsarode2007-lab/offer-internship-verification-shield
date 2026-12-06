@@ -141,7 +141,7 @@ def _analyze_offer_impl(
         raise HTTPException(e.status_code, e.detail)
     raw_text, email_result = submission.raw_text, submission.email_result
 
-    analysis = offer_analysis.run_checks(db, submission)
+    analysis = offer_analysis.run_checks(db, submission, online_lookups=link_lookups)
     facts, check_dicts, scoring_res = analysis.facts, analysis.check_dicts, analysis.scoring
     report_indicators, signature, gstin_check = analysis.report_indicators, analysis.signature, analysis.gstin_check
     overall_risk_score = scoring_res["overall_risk_score"]

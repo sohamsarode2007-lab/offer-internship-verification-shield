@@ -243,3 +243,14 @@ When a person shares text to the installed app, the browser's service worker kee
 the page reads and deletes it. It is not sent to the server, not placed in a URL and not logged. If the worker is
 unavailable the share request is a POST to `/share-target` that the server does not handle.
 
+
+## Limits of the aggregate and report safeguards
+
+- Hiding every count below five is cell suppression. It is not a formal anonymity guarantee: weekly counts, category
+  counts and period summaries can be compared, and a hidden value can sometimes be inferred from the totals. Nobody has
+  assessed which combinations of the published queries allow that.
+- Requiring reports on at least two different days does not show that the reports came from different people. The score
+  from community evidence is capped and cannot alone make a result "high risk", but a public warning can still be
+  caused by repeated false reports. The dispute and withdraw pages are the only correction route; there is no
+  reviewer who checks reports before they count.
+- Reports made under an older consent version are not used for scoring (`CONSENT_VERSION` in `community_reports.py`).

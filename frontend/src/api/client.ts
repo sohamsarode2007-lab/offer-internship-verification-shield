@@ -78,9 +78,9 @@ export const SENDERS_CSV_URL = `${API_BASE}/trends/senders.csv`
 export const WEEKLY_CSV_URL = `${API_BASE}/trends/weekly.csv`
 
 /** Which optional features the server has switched on. Any failure means none. */
-export async function loadConfig(): Promise<{ link_lookups: boolean }> {
-  try { const data = await request<{ link_lookups?: boolean }>('/config'); return { link_lookups: data.link_lookups === true } }
-  catch { return { link_lookups: false } }
+export async function loadConfig(): Promise<{ link_lookups: boolean; web_lookup: boolean }> {
+  try { const data = await request<{ link_lookups?: boolean; web_lookup?: boolean }>('/config'); return { link_lookups: data.link_lookups === true, web_lookup: data.web_lookup === true } }
+  catch { return { link_lookups: false, web_lookup: false } }
 }
 
 export function loadSources() {

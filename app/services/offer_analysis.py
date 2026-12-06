@@ -103,7 +103,7 @@ def read_submission(text: Optional[str], loaded: list) -> Submission:
     return Submission(raw_text=raw_text, email_result=email_result, file_texts=file_texts)
 
 
-def run_checks(db: Session, submission: Submission) -> Analysis:
+def run_checks(db: Session, submission: Submission, online_lookups: bool = False) -> Analysis:
     """Extract facts, run every check and score them. Nothing here stores anything."""
     from concurrent.futures import ThreadPoolExecutor
 
@@ -122,7 +122,8 @@ def run_checks(db: Session, submission: Submission) -> Analysis:
     with ThreadPoolExecutor(max_workers=3) as pool:
         domain_future = pool.submit(domain_verification.verify_domain, auth_facts)
         gstin_future = pool.submit(gstin_verification.verify_gstin, facts)
-        web_future = pool.submit(web_lookup.lookup, facts, (auth_facts.get("sender_domain") or {}).get("value"))
+        web_future = (pool.submit(web_lookup.lookup, facts, (auth_facts.get("sender_domain") or {}).get("value"))
+                      if online_lookups else None)
 
         if email_result:
             auth_check = email_auth.verify_sender_authentication(email_result, facts)
@@ -141,7 +142,7 @@ def run_checks(db: Session, submission: Submission) -> Analysis:
             domain_check["details"] += f" Body-claimed domain: '{body_domain}'."
             domain_check["explanation"] = domain_check["details"]
         gstin_check = gstin_future.result()
-        web_check = web_future.result()
+        web_check = web_future.result() if web_future else None
 
     check_dicts: list[CheckDict] = [domain_check, gstin_check, payment_check, auth_check, scam_text_check,
                                     personal_data_check, community_check]
