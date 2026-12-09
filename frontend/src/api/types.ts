@@ -7,25 +7,7 @@ export interface CheckResult {
   details?: string | null
 }
 
-// Mirrors every model in app/schemas/schemas.py; datetimes arrive as ISO 8601 strings.
-
-export interface VerificationResultSchema {
-  id?: number | null
-  offer_id?: number | null
-  overall_risk_score: number
-  completeness_percentage: number
-  created_at?: string | null
-  check_results: CheckResult[]
-}
-
-export interface OfferSchema {
-  id?: number | null
-  title?: string | null
-  company_name?: string | null
-  raw_text?: string | null
-  file_path?: string | null
-  created_at?: string | null
-}
+// Mirrors the response models in app/schemas/schemas.py; datetimes arrive as ISO 8601 strings.
 
 export interface AnalyzeResponse {
   offer_id?: number | null
