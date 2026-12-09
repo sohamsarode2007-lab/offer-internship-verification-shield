@@ -1,19 +1,20 @@
 """
 Live web-search lookup (Tavily): do search results tie this sender domain to the company, and do they report it?
 
-On by default whenever TAVILY_API_KEY is set; WEB_LOOKUP=0 switches it off. Without a key nothing runs and no row appears.
-Each analysis spends 4 search credits from the daily budget (request_budget "web_search", default 30 credits a day,
-set WEB_SEARCH_DAILY_BUDGET). When the budget is spent, the key is missing, a call fails or times out, the lookup is
-skipped and the result carries no web row.
+On by default whenever TAVILY_API_KEY is set; WEB_LOOKUP=0 switches it off. When a domain or eligible company name exists
+but the key, budget, or service is unavailable, an explicit insufficient-information row is returned.
+Each analysis spends 3 search credits from the daily budget (basic existence: 1; advanced news: 2).
+The budget is `request_budget` "web_search", default 30 credits a day, set with `WEB_SEARCH_DAILY_BUDGET`.
+When the key, budget, or service is unavailable, the result says the search could not provide information.
 
-What leaves the server: the sender's registrable domain, and the company name only when it carries a legal suffix
+What leaves the server: the sender's registrable domain when available, and the company name only when it carries a legal suffix
 (Pvt, Ltd, LLP, Inc, ...). Never the offer text, a person's name, a phone number, an email address or a file.
 Free mailbox domains and the domains of known employers are not looked up.
 
 Result (check name "web_lookup"):
   - status 'fail'            at least 2 different other websites have a result whose title or snippet contains a
                              scam-word AND names the claimed domain or the whole company name;
-  - status 'pass'            no such results, and a result from the claimed domain itself appeared for the company name;
+  - status 'pass'            no such results, and (when a domain is available) a result from that domain appeared;
   - status 'insufficient_information'  anything else (nothing found, or fewer than 2 reporting sites).
 The row lists at most 3 result links for the person to read. Search results are not stored, cached or logged.
 Limits: a search engine can surface unrelated pages that share a name, so this can only raise a review flag; the scoring
@@ -23,7 +24,10 @@ import json
 import logging
 import os
 import re
+import socket
+import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Dict, List, Optional
 
 from app.services import request_budget
@@ -36,7 +40,7 @@ logger = logging.getLogger(__name__)
 
 CHECK_NAME = "web_lookup"
 ENDPOINT = "https://api.tavily.com/search"
-CREDITS_PER_ANALYSIS = 4
+CREDITS_PER_ANALYSIS = 3
 MIN_REPORTING_SITES = 2
 _SCAM_WORDS = re.compile(r"\b(?:scam|scammer|fraud|fraudulent|fake|cheat(?:ed|ing)?|phishing|beware|complaints?|duped)\b", re.I)
 
@@ -67,7 +71,7 @@ def _search(query: str, **options: Any) -> Dict[str, Any]:
                        "include_answer": False, "include_raw_content": False, **options}).encode()
     req = urllib.request.Request(ENDPOINT, data=body, method="POST", headers={
         "Content-Type": "application/json", "Authorization": f"Bearer {os.getenv('TAVILY_API_KEY')}"})
-    timeout = float_env("WEB_LOOKUP_TIMEOUT", 6.0, 1.0, 20.0)
+    timeout = float_env("WEB_LOOKUP_TIMEOUT", 10.0, 1.0, 20.0)
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # fixed https host
         data = json.loads(resp.read(1_000_000).decode("utf-8", "replace"))
     if not isinstance(data, dict):
@@ -80,19 +84,18 @@ def _site(url: str) -> str:
     return registrable_domain(host)[0] or host
 
 
-def assess(domain: str, name: Optional[str], existence: List[Dict], reports: List[Dict],
-           professional: Optional[List[Dict]] = None) -> Dict[str, Any]:
+def assess(domain: Optional[str], name: Optional[str], existence: List[Dict], reports: List[Dict]) -> Dict[str, Any]:
     """Pure decision step over search results (no network)."""
-    label = re.sub(r"[^a-z0-9]", "", registrable_domain(domain)[1])
+    label = re.sub(r"[^a-z0-9]", "", registrable_domain(domain)[1]) if domain else ""
     name_tokens = _tokens(name) if name else []
-    own_site_seen = any(_site(r.get("url")) == domain for r in existence + (professional or []))
+    own_site_seen = bool(domain) and any(_site(r.get("url")) == domain for r in existence)
     sites, links = set(), []
     for r in reports:
         text = f"{r.get('title', '')} {r.get('content', '')}".lower()
-        names_it = domain in text or (label and len(label) >= 4 and label in re.sub(r"[^a-z0-9]", "", text)) or \
+        names_it = (bool(domain) and domain in text) or (label and len(label) >= 4 and label in re.sub(r"[^a-z0-9]", "", text)) or \
             (name_tokens and all(t in text for t in name_tokens))
         site = _site(r.get("url"))
-        if site != domain and _SCAM_WORDS.search(text) and names_it:
+        if (not domain or site != domain) and _SCAM_WORDS.search(text) and names_it:
             sites.add(site)
             if len(links) < 3:
                 links.append((str(r.get("title") or site)[:90], str(r.get("url") or "")[:200]))
@@ -113,27 +116,41 @@ def lookup(facts: Dict[str, Any], sender_domain: Optional[str]) -> Optional[Dict
     if not flag_on("WEB_LOOKUP"):
         return None
     domain = _searchable(sender_domain)
-    if not domain:
-        return None
-    if not os.getenv("TAVILY_API_KEY"):
-        return {"check_name": CHECK_NAME, "status": "insufficient_information", "score": None,
-                "details": "Web search could not run because TAVILY_API_KEY is not configured."}
     company = facts.get("company_name")
     name = _shareable_name(company.get("value") if isinstance(company, dict) else company)
-    if not request_budget.try_spend("web_search", CREDITS_PER_ANALYSIS):
+    if not domain and not name:
         return None
+    if not os.getenv("TAVILY_API_KEY", "").strip():
+        return {"check_name": CHECK_NAME, "status": "insufficient_information", "score": None,
+                "details": "Web search could not run because TAVILY_API_KEY is not configured."}
+    if not request_budget.try_spend("web_search", CREDITS_PER_ANALYSIS):
+        return {"check_name": CHECK_NAME, "status": "insufficient_information", "score": None,
+                "details": "Web search could not run because today's search budget is exhausted."}
+    step = "general company search"
     try:
         subject = f'"{name}"' if name else f'"{domain}"'
-        existence_data = _search(subject + (f' {domain}' if name else ""), include_answer=True)
-        reports_data = _search(f'{subject} {domain} scam OR fraud OR complaint', search_depth="advanced", topic="news")
-        professional_data = _search(f'{subject} {domain} careers OR jobs',
-                                     include_domains=["linkedin.com", "glassdoor.com", "ambitionbox.com", "naukri.com"])
+        domain_context = f' {domain}' if domain else ""
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            existence_future = pool.submit(_search, subject + domain_context)
+            reports_future = pool.submit(_search, f'{subject}{domain_context} scam OR fraud OR complaint',
+                                         search_depth="advanced", topic="news")
+            existence_data = existence_future.result()
+            step = "news search"
+            reports_data = reports_future.result()
         existence = existence_data.get("results", [])
         reports = reports_data.get("results", [])
-        professional = professional_data.get("results", [])
-        if not all(isinstance(rows, list) for rows in (existence, reports, professional)):
+        if not all(isinstance(rows, list) for rows in (existence, reports)):
             raise ValueError("Tavily returned invalid search results")
+    except urllib.error.HTTPError as e:
+        logger.warning("[WEB_LOOKUP] %s returned HTTP %d", step, e.code)
+        return {"check_name": CHECK_NAME, "status": "insufficient_information", "score": None,
+                "details": f"Web search could not complete during the {step} (HTTP {e.code}). Check the Tavily key, access, or quota."}
+    except (TimeoutError, socket.timeout):
+        logger.warning("[WEB_LOOKUP] %s timed out", step)
+        return {"check_name": CHECK_NAME, "status": "insufficient_information", "score": None,
+                "details": f"Web search timed out during the {step}; try again later."}
     except Exception as e:
-        logger.warning("[WEB_LOOKUP] lookup failed: %s", type(e).__name__)
-        return None
-    return assess(domain, name, existence, reports, professional)
+        logger.warning("[WEB_LOOKUP] %s failed: %s", step, type(e).__name__)
+        return {"check_name": CHECK_NAME, "status": "insufficient_information", "score": None,
+                "details": f"Web search could not complete during the {step} ({type(e).__name__})."}
+    return assess(domain, name, existence, reports)

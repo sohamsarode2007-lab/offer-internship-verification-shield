@@ -134,3 +134,10 @@ def test_cin_21_chars_extracted():
 def test_ocr_normalization_does_not_corrupt_words():
     assert normalize_ocr_characters("Infosys Partners Solutions") == "Infosys Partners Solutions"
     assert normalize_ocr_characters("Rs. 2S,OOO") == "Rs. 25,000"
+
+
+def test_ocr_normalization_joins_spaced_cin_and_website_domains():
+    normalized = normalize_ocr_characters("www . quillmere . example\nCIN: U 74999 DL 2016 PTC 298345")
+    facts = fe.extract_facts(normalized)
+    assert facts["sender_domain"]["value"] == "quillmere.example"
+    assert facts["cin"]["value"] == "U74999DL2016PTC298345"

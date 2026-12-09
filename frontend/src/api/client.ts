@@ -50,12 +50,13 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** One file goes as "file"; several (up to 5) go as repeated "files" fields. */
-export function analyze(text: string, file: File | File[] | null, linkLookups = false) {
+export function analyze(text: string, file: File | File[] | null, linkLookups = false, cloudOcrConsent = false) {
   const body = new FormData()
   if (text.trim()) body.set('text', text)
   if (Array.isArray(file)) file.forEach(f => body.append('files', f))
   else if (file) body.set('file', file)
   if (linkLookups) body.set('link_lookups', 'true')
+  if (cloudOcrConsent) body.set('cloud_ocr_consent', 'true')
   return request<AnalyzeResponse>('/analyze', { method: 'POST', body })
 }
 
@@ -78,9 +79,9 @@ export const SENDERS_CSV_URL = `${API_BASE}/trends/senders.csv`
 export const WEEKLY_CSV_URL = `${API_BASE}/trends/weekly.csv`
 
 /** Which optional features the server has switched on. Any failure means none. */
-export async function loadConfig(): Promise<{ link_lookups: boolean; web_lookup: boolean }> {
-  try { const data = await request<{ link_lookups?: boolean; web_lookup?: boolean }>('/config'); return { link_lookups: data.link_lookups === true, web_lookup: data.web_lookup === true } }
-  catch { return { link_lookups: false, web_lookup: false } }
+export async function loadConfig(): Promise<{ link_lookups: boolean; web_lookup: boolean; cloud_vision_ocr: boolean }> {
+  try { const data = await request<{ link_lookups?: boolean; web_lookup?: boolean; cloud_vision_ocr?: boolean }>('/config'); return { link_lookups: data.link_lookups === true, web_lookup: data.web_lookup === true, cloud_vision_ocr: data.cloud_vision_ocr === true } }
+  catch { return { link_lookups: false, web_lookup: false, cloud_vision_ocr: false } }
 }
 
 export function loadSources() {

@@ -30,7 +30,10 @@ upload manually, not preloaded database records. Stop the frontend with Ctrl+C; 
 script when the demo is finished.
 
 The API accepts text or PDF/image/email (`.eml`) uploads at `POST /analyze`.
-OCR uploads need Tesseract; scanned PDFs also need Poppler. The CI workflow installs both.
+Images and scanned PDFs can use Google Cloud Vision when `CLOUD_VISION_API_KEY`
+is configured and the uploader checks the per-upload consent box. Otherwise OCR
+uses the local engines; scanned PDFs also need Poppler. Set `CLOUD_VISION_OCR=0`
+to disable Cloud Vision.
 
 ## Rate limit
 

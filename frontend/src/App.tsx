@@ -1,11 +1,12 @@
 import { FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { analyze, loadConfig, loadDashboard, loadSources, SENDERS_CSV_URL, submitDispute, submitReport, verifyDispute, WEEKLY_CSV_URL, withdrawReport } from './api/client'
 import { buildInvestigationReport } from './investigationReport'
-import { CONSENT_TEXT, CONSENT_VERSION, LINK_CONSENT_TEXT, WEB_CONSENT_TEXT } from './consent'
+import { CONSENT_TEXT, CONSENT_VERSION, LINK_CONSENT_TEXT, WEB_CONSENT_TEXT, CLOUD_OCR_CONSENT_TEXT } from './consent'
 import type { AnalyzeResponse, CheckResult, DisputeRequest, InstitutionDashboard, ReportableIndicator, RiskBand, ScamCategory, TopSender } from './api/types'
 import styles from './App.module.css'
 import { RiskDial } from './RiskDial'
 import { takeSharedText } from './share'
+import { downloadSummaryCard } from './summaryCard'
 
 const labelByCheck: Record<string, string> = {
   sender_authentication: 'Who sent it', domain_verification: 'Email domain',
@@ -31,7 +32,7 @@ function Footer() {
 }
 function Shell({ children }: { children: React.ReactNode }) { return <><Header/><main className={styles.main}>{children}</main><Footer/></> }
 
-type Submitted = { text: string; file: File | File[] | null }
+type Submitted = { text: string; file: File | File[] | null; cloudOcrAvailable?: boolean }
 
 function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitted) => void }) {
   const [text, setText] = useState('')
@@ -41,8 +42,10 @@ function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitt
   const [error, setError] = useState('')
   const [linkOffer, setLinkOffer] = useState(false)
   const [linkConsent, setLinkConsent] = useState(true)
+  const [cloudOcrConsent, setCloudOcrConsent] = useState(true)
+  const [cloudOcrAvailable, setCloudOcrAvailable] = useState(false)
   const [offers, setOffers] = useState({ links: false, web: false })
-  useEffect(() => { let live = true; loadConfig().then(c => { if (live) setLinkOffer(c.link_lookups || c.web_lookup); setOffers({ links: c.link_lookups, web: c.web_lookup }) }); return () => { live = false } }, [])
+  useEffect(() => { let live = true; loadConfig().then(c => { if (live) { setLinkOffer(c.link_lookups || c.web_lookup); setOffers({ links: c.link_lookups, web: c.web_lookup }); setCloudOcrAvailable(c.cloud_vision_ocr) } }); return () => { live = false } }, [])
   const fileInputId = useId()
   const textRef = useRef<HTMLTextAreaElement>(null)
   const [payMode, setPayMode] = useState(false)
@@ -58,7 +61,8 @@ function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitt
     event.preventDefault(); setError('')
     if (!text.trim() && !file) { setError('Paste offer text or choose a file to check.'); return }
     setBusy(true)
-    try { onResult(await (linkOffer && linkConsent ? analyze(text, file, true) : analyze(text, file)), { text, file }); window.scrollTo({ top: 0, behavior: 'instant' }) }
+    const hasScannableUpload = files.some(f => /\.(pdf|png|jpe?g|bmp|tiff)$/i.test(f.name))
+    try { onResult(await analyze(text, file, linkOffer && linkConsent, cloudOcrAvailable && hasScannableUpload && cloudOcrConsent), { text, file, cloudOcrAvailable }); window.scrollTo({ top: 0, behavior: 'instant' }) }
     catch (err) { setError(err instanceof Error ? err.message : 'The request failed. Try again.') }
     finally { setBusy(false) }
   }
@@ -68,12 +72,13 @@ function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitt
     <form onSubmit={run} className={styles.intake}>
       <div className={styles.intakeGrid}>
         <label className={styles.textWell}><span>Paste offer text</span><textarea ref={textRef} value={text} onChange={e => setText(e.target.value)} disabled={busy} placeholder={payMode ? "Paste the payment request, the UPI ID and the offer text you have" : "Paste the message or offer letter here"} rows={12}/></label>
-        <div className={styles.uploadWell}><label htmlFor={fileInputId} className={styles.uploadLabel}>Choose up to 5 files (PDF, image or .txt), or one .eml</label><input id={fileInputId} type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.eml,.txt" disabled={busy} onChange={e => { const picked = Array.from(e.target.files ?? []); setFiles(picked.slice(0, 5)); setPickNote(picked.length > 5 ? `Only the first 5 of ${picked.length} files were kept.` : picked.length > 1 && picked.some(f => f.name.toLowerCase().endsWith('.eml')) ? 'An .eml must be uploaded on its own. Choose either the .eml or the other files.' : '') }}/>
+        <div className={styles.uploadWell}><label htmlFor={fileInputId} className={styles.uploadLabel}>Choose up to 5 files (PDF, image or .txt), or one .eml</label><input id={fileInputId} type="file" multiple accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.eml,.txt" disabled={busy} onChange={e => { const picked = Array.from(e.target.files ?? []); setFiles(picked.slice(0, 5)); setCloudOcrConsent(true); setPickNote(picked.length > 5 ? `Only the first 5 of ${picked.length} files were kept.` : picked.length > 1 && picked.some(f => f.name.toLowerCase().endsWith('.eml')) ? 'An .eml must be uploaded on its own. Choose either the .eml or the other files.' : '') }}/>
           <p className={styles.help}>Uploading the original email lets us read its sender-check results (SPF, DKIM, DMARC). Anyone can edit those lines in a file, so a failure counts against the offer but a pass is never counted as proof. Upload one .eml on its own; PDFs, images and .txt files can go together (up to 5).</p><p className={styles.help}>Gmail: open the message → ⋮ → “Download message”.</p>
           {pickNote && <p className={styles.help} role="status">{pickNote}</p>}{files.length > 0 && <p className={styles.selectedFile}>Selected: {files.map(f => f.name).join(', ')}</p>}
         </div>
       </div>
       {linkOffer && <label className={styles.consent}><input type="checkbox" checked={linkConsent} onChange={e => setLinkConsent(e.target.checked)} disabled={busy}/><span>{[offers.links && LINK_CONSENT_TEXT, offers.web && WEB_CONSENT_TEXT].filter(Boolean).join(' ')}</span></label>}
+      {cloudOcrAvailable && files.some(f => /\.(pdf|png|jpe?g|bmp|tiff)$/i.test(f.name)) && <label className={styles.consent}><input type="checkbox" checked={cloudOcrConsent} onChange={e => setCloudOcrConsent(e.target.checked)} disabled={busy}/><span>{CLOUD_OCR_CONSENT_TEXT}</span></label>}
       <div className={styles.submitLine}><button type="submit" disabled={busy} aria-busy={busy}>{busy ? <>Checking<span className={styles.checkingDots} aria-hidden="true">•••</span></> : 'Check offer'}</button><p>We don’t store your offer or your personal details. Only the result and one anonymous count (week, result and scam category) are kept.</p></div>
       {error && <p className={styles.error} role="alert">{error}</p>}
     </form>
@@ -94,7 +99,7 @@ function EvidenceLedger({ checks, meta = [], checklist = [] }: { checks: CheckRe
       <th scope="row">{labelByCheck[check.check_name] ?? check.check_name.replaceAll('_', ' ')}</th>
       <td><span className={styles.status}><span aria-hidden="true">{statusGlyph[check.status]}</span> {check.check_name === 'community_reports' && check.status === 'pass' ? 'No matching reports' : statusText[check.status]}</span>{m && <span className={styles.sourceNote}>Source: {sourceText[m.source] ?? m.source} · {affectsText[m.affects] ?? m.affects} · confidence: {m.confidence === 'none' ? 'not enough to tell' : m.confidence}</span>}{m?.limits && <span className={styles.sourceNote}>{m.freshness ? `Data: ${m.freshness}. ` : ''}{m.limits}</span>}{details && <details className={styles.details}><summary>Details</summary><p>{details}</p></details>}</td>
     </tr>
-  })}</tbody></table></div>{checklist.length > 0 && <><h3>What information was available</h3><ul className={styles.evidenceChecklist}>{checklist.map(item => <li key={item.id}><strong>{item.title}: {item.status === 'present' ? 'Present' : item.status === 'missing' ? 'Missing' : 'Could not be checked'}</strong><span>{item.advice}</span></li>)}</ul></>}</section>
+  })}</tbody></table></div>{checklist.length > 0 && <><h3>What information was available</h3><ul className={styles.evidenceChecklist}>{checklist.map(item => <li key={item.id}><strong>{item.title}: {item.status === 'present' ? 'Present' : item.status === 'missing' ? 'Not detected' : 'Could not be checked'}</strong><span>{item.advice}</span></li>)}</ul></>}</section>
 }
 
 function downloadReport(result: AnalyzeResponse) {
@@ -183,6 +188,7 @@ function AddEvidence({ result, input, onResult }: { result: AnalyzeResponse; inp
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [cloudOcrConsent, setCloudOcrConsent] = useState(true)
   const fileId = useId()
   const fileRef = useRef<HTMLInputElement>(null)
   if (!hints.length) return null
@@ -195,11 +201,12 @@ function AddEvidence({ result, input, onResult }: { result: AnalyzeResponse; inp
     setError('An .eml must be checked on its own; other submissions can contain up to five files. Add the new evidence as text instead.')
     return
   }
-  const next = { text: [input.text, extra.trim()].filter(Boolean).join('\n\n'), file: nextFiles.length === 0 ? null : nextFiles.length === 1 ? nextFiles[0] : nextFiles }
+  const next = { text: [input.text, extra.trim()].filter(Boolean).join('\n\n'), file: nextFiles.length === 0 ? null : nextFiles.length === 1 ? nextFiles[0] : nextFiles, cloudOcrAvailable: input.cloudOcrAvailable }
     setBusy(true)
     try {
-      const updated = await analyze(next.text, next.file)
-      setExtra(''); setFile(null)
+      const addedScannableFile = file && /\.(pdf|png|jpe?g|bmp|tiff)$/i.test(file.name)
+      const updated = await analyze(next.text, next.file, false, Boolean(addedScannableFile && cloudOcrConsent))
+      setExtra(''); setFile(null); setCloudOcrConsent(false)
       if (fileRef.current) fileRef.current.value = ''
       onResult(updated, next)
       window.scrollTo({ top: 0, behavior: 'instant' })
@@ -212,7 +219,8 @@ function AddEvidence({ result, input, onResult }: { result: AnalyzeResponse; inp
     <form onSubmit={recheck}>
       <label className={styles.textWell}><span>More details to add</span><textarea value={extra} onChange={e => setExtra(e.target.value)} disabled={busy} rows={4} placeholder="Paste the sender's address, CIN or GSTIN, or anything else from the offer"/></label>
       <label htmlFor={fileId} className={styles.uploadLabel}>Add a file (original email, screenshot or QR code)</label>
-      <input ref={fileRef} id={fileId} type="file" accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.eml,.txt" disabled={busy} onChange={e => setFile(e.target.files?.[0] ?? null)}/>
+      <input ref={fileRef} id={fileId} type="file" accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.eml,.txt" disabled={busy} onChange={e => { setFile(e.target.files?.[0] ?? null); setCloudOcrConsent(true) }}/>
+      {input.cloudOcrAvailable && file && /\.(pdf|png|jpe?g|bmp|tiff)$/i.test(file.name) && <label className={styles.consent}><input type="checkbox" checked={cloudOcrConsent} onChange={e => setCloudOcrConsent(e.target.checked)} disabled={busy}/><span>{CLOUD_OCR_CONSENT_TEXT}</span></label>}
       <p className={styles.help}>Earlier files stay included when you add another file (up to five). An .eml must be checked on its own. Nothing you add is stored.</p>
       <button type="submit" disabled={busy} aria-busy={busy}>{busy ? <>Checking<span className={styles.checkingDots} aria-hidden="true">•••</span></> : 'Check again with this'}</button>
       {error && <p className={styles.error} role="alert">{error}</p>}
@@ -279,17 +287,16 @@ function Result({ result, input, onResult, onClear }: { result: AnalyzeResponse;
   const canReport = Boolean(result.report_token && band && REPORTABLE_BANDS.has(band))
   async function copySummary() {
     const score = Number.isInteger(result.overall_risk_score) ? result.overall_risk_score : result.overall_risk_score.toFixed(1)
-    const lines = [
-      `Verdict: ${verdict?.title ?? band ?? 'Unknown'} (${score}/100)`,
-      ...(result.risk_factors?.slice(0, 3).map((f) => `- ${f}`) ?? []),
-    ]
+    const lines = [`Offer check: ${verdict?.title ?? band ?? 'Unknown'}`, `Score: ${score}/100`,
+      `Information completeness: ${result.completeness_percentage}%`,
+      'Automated triage only; this is not proof that an offer is genuine or fake.']
     try { await navigator.clipboard.writeText(lines.join('\n')); setCopiedSummary(true) } catch { /* ignore */ }
   }
   return <section className={styles.result} aria-live="polite">
     <div className={styles.resultSide}>{band && verdict && <div className={`${styles.verdict} ${bandClass(band)}`}><h1>{verdict.title}</h1>{verdict.subline && <p className={styles.verdictSubline}>{verdict.subline}</p>}<p className={styles.score}><span>{Number.isInteger(result.overall_risk_score) ? result.overall_risk_score : result.overall_risk_score.toFixed(1)}</span> / 100</p><RiskDial score={result.overall_risk_score} band={band}/><p className={styles.completeness}>{result.completeness_percentage}% information completeness</p></div>}
       {result.company_name?.trim() && <p className={styles.checkedCompany}>Checked: {result.company_name.trim()}</p>}
       {result.next_steps?.length > 0 && <section className={styles.guidance}><h2>What to do next</h2><ul>{result.next_steps.map((step, i) => <li key={i}>{step}</li>)}</ul></section>}
-      <div className={styles.actions}>{canReport && <button onClick={() => setReportOpen(true)}>Share a suspected scam</button>}<button type="button" className={styles.secondaryButton} onClick={copySummary}>{copiedSummary ? 'Summary copied' : 'Share summary'}</button><button type="button" className={styles.secondaryButton} onClick={() => downloadReport(result)}>Download full report</button><button className={styles.secondaryButton} onClick={onClear}>Check another offer</button></div>
+      <div className={styles.actions}>{canReport && <button onClick={() => setReportOpen(true)}>Share a suspected scam</button>}<button type="button" className={styles.secondaryButton} onClick={copySummary}>{copiedSummary ? 'Summary copied' : 'Copy result summary'}</button><button type="button" className={styles.secondaryButton} onClick={() => downloadSummaryCard(result)}>Download visual summary</button><button type="button" className={styles.secondaryButton} onClick={() => downloadReport(result)}>Download full report</button><button className={styles.secondaryButton} onClick={onClear}>Check another offer</button></div>
       {result.complaint_summary?.trim() && <Complaint summary={result.complaint_summary}/>}
     </div>
     <div className={styles.evidenceSide}><SafetyActions actions={result.safety_actions ?? []}/><WhyList result={result}/><EvidenceLedger checks={result.checks ?? []} meta={result.evidence_meta ?? []} checklist={result.evidence_checklist ?? []}/><SelfChecks checks={result.self_checks ?? []}/>{result.employer_message && <EmployerMessage message={result.employer_message}/>}<AddEvidence result={result} input={input} onResult={onResult}/></div>

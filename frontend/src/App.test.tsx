@@ -35,7 +35,7 @@ async function showResult(data: AnalyzeResponse) {
   return user
 }
 afterEach(cleanup)
-beforeEach(() => { vi.clearAllMocks(); vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: false, web_lookup: false }); window.history.replaceState({}, '', '/') })
+beforeEach(() => { vi.clearAllMocks(); vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: false, web_lookup: false, cloud_vision_ocr: false }); window.history.replaceState({}, '', '/') })
 
 describe('data sources panel', () => {
   const data = { scoring_model: 'rule_based_v2', optional_lookups: { link_lookups: false, careers_page: true },
@@ -73,7 +73,7 @@ describe('how it works wording', () => {
 
 describe('link lookup consent', () => {
   async function home(enabled: boolean) {
-    vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: enabled, web_lookup: false })
+    vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: enabled, web_lookup: false, cloud_vision_ocr: false })
     vi.mocked(api.analyze).mockResolvedValue(payload())
     const user = userEvent.setup()
     render(<App />)
@@ -81,7 +81,7 @@ describe('link lookup consent', () => {
     return user
   }
   it('discloses the web search transfer when only web search is available', async () => {
-    vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: false, web_lookup: true })
+    vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: false, web_lookup: true, cloud_vision_ocr: false })
     vi.mocked(api.analyze).mockResolvedValue(payload())
     const user = userEvent.setup()
     render(<App />)
@@ -93,7 +93,7 @@ describe('link lookup consent', () => {
     expect(screen.queryByText(/Google Web Risk/)).toBeNull()
     await user.click(box)
     await user.click(screen.getByRole('button', { name: 'Check offer' }))
-    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer text', null)
+    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer text', null, false, false)
   })
   it('shows no consent box when the server has the feature off', async () => {
     await home(false)
@@ -104,13 +104,43 @@ describe('link lookup consent', () => {
     const box = await screen.findByRole('checkbox')
     expect((box as HTMLInputElement).checked).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Check offer' }))
-    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer https://x.example/a', null, true)
+    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer https://x.example/a', null, true, false)
   })
   it('sends nothing extra after the person unticks the box', async () => {
     const user = await home(true)
     await user.click(await screen.findByRole('checkbox'))
     await user.click(screen.getByRole('button', { name: 'Check offer' }))
-    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer https://x.example/a', null)
+    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('Offer https://x.example/a', null, false, false)
+  })
+})
+
+describe('Cloud Vision OCR consent', () => {
+  it('prechecks Cloud Vision consent for image uploads and sends it when selected', async () => {
+    vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: false, web_lookup: false, cloud_vision_ocr: true })
+    vi.mocked(api.analyze).mockResolvedValue(payload())
+    const user = userEvent.setup()
+    render(<App />)
+    await user.upload(screen.getByLabelText(/Choose up to 5 files/), new File(['image'], 'offer.png', { type: 'image/png' }))
+    const box = await screen.findByRole('checkbox')
+    expect((box as HTMLInputElement).checked).toBe(true)
+    expect(screen.getByText(/Google Cloud Vision/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Check offer' }))
+    expect(vi.mocked(api.analyze)).toHaveBeenCalledWith('', expect.any(File), false, true)
+  })
+
+  it('prechecks Cloud Vision consent again when the selected file changes', async () => {
+    vi.mocked(api.loadConfig).mockResolvedValue({ link_lookups: false, web_lookup: false, cloud_vision_ocr: true })
+    vi.mocked(api.analyze).mockResolvedValue(payload())
+    const user = userEvent.setup()
+    render(<App />)
+    const picker = screen.getByLabelText(/Choose up to 5 files/)
+    await user.upload(picker, new File(['first'], 'first.png', { type: 'image/png' }))
+    const consent = await screen.findByRole('checkbox')
+    expect((consent as HTMLInputElement).checked).toBe(true)
+    await user.click(consent)
+    expect((consent as HTMLInputElement).checked).toBe(false)
+    await user.upload(picker, new File(['second'], 'second.png', { type: 'image/png' }))
+    expect((consent as HTMLInputElement).checked).toBe(true)
   })
 })
 
@@ -159,7 +189,7 @@ describe('analysis result', () => {
     for (const engineWord of ['offset', 'score floor', "'likely legitimate'"]) expect(why.textContent).not.toContain(engineWord)
   })
 
-  it('copies a short summary and returns the Share summary label after two seconds', async () => {
+  it('copies a concise result summary and returns its label after two seconds', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     try {
       vi.mocked(api.analyze).mockResolvedValueOnce(payload({ risk_factors: ['Payment demand found', 'Free email domain', 'No registration number', 'Fourth factor'] }))
@@ -167,11 +197,11 @@ describe('analysis result', () => {
       render(<App />)
       await user.type(screen.getByLabelText('Paste offer text'), 'Test offer text')
       await user.click(screen.getByRole('button', { name: 'Check offer' }))
-      await user.click(await screen.findByRole('button', { name: 'Share summary' }))
+      await user.click(await screen.findByRole('button', { name: 'Copy result summary' }))
       expect(await screen.findByRole('button', { name: 'Summary copied' })).toBeInTheDocument()
-      expect(await navigator.clipboard.readText()).toBe('Verdict: High risk (72/100)\n- Payment demand found\n- Free email domain\n- No registration number')
+      expect(await navigator.clipboard.readText()).toBe('Offer check: High risk\nScore: 72/100\nInformation completeness: 80%\nAutomated triage only; this is not proof that an offer is genuine or fake.')
       vi.advanceTimersByTime(2100)
-      expect(await screen.findByRole('button', { name: 'Share summary' })).toBeInTheDocument()
+      expect(await screen.findByRole('button', { name: 'Copy result summary' })).toBeInTheDocument()
     } finally { vi.useRealTimers() }
   })
 

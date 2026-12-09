@@ -25,8 +25,8 @@ export function RiskDial({ score, band }: { score: number; band: string }) {
       <line x1={CX} y1={CY} x2={nx} y2={ny} stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
       <circle cx={CX} cy={CY} r="6" fill="currentColor" />
       <circle cx={tx} cy={ty} r="5" fill="none" stroke="currentColor" strokeWidth="2.5" />
-      <text x="14" y="114" fontSize="10" fill="currentColor">0</text>
-      <text x="176" y="114" fontSize="10" fill="currentColor">100</text>
+      <text x="14" y="114" fontSize="10" fill="currentColor">0 · lower risk</text>
+      <text x="176" y="114" textAnchor="end" fontSize="10" fill="currentColor">higher risk · 100</text>
     </svg>
     <figcaption style={{ fontSize: 12, opacity: 0.8, whiteSpace: 'nowrap' }}>Rule-based score, not a probability.</figcaption>
   </figure>

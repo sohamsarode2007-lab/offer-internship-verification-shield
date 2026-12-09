@@ -85,6 +85,7 @@ def analyze_offer(
     file: Optional[UploadFile] = File(None),
     files: List[UploadFile] = File(default=[]),
     link_lookups: bool = Form(False),
+    cloud_ocr_consent: bool = Form(False),
     db: Session = Depends(get_db)
 ):
     """
@@ -96,7 +97,7 @@ def analyze_offer(
     and per-check results are persisted.
     """
     with contextlib.contextmanager(analyze_slot)():
-        return _analyze_offer_impl(request, text, file, files, link_lookups, db)
+        return _analyze_offer_impl(request, text, file, files, link_lookups, cloud_ocr_consent, db)
 
 
 def _analyze_offer_impl(
@@ -105,6 +106,7 @@ def _analyze_offer_impl(
     file: Optional[UploadFile],
     files: List[UploadFile],
     link_lookups: bool,
+    cloud_ocr_consent: bool,
     db: Session,
 ):
     uploads = [u for u in ([file] if file is not None else []) + list(files or []) if u.filename]
@@ -136,7 +138,8 @@ def _analyze_offer_impl(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
                             "Send an .eml on its own so its sender checks can run; other files can be checked separately.")
     try:
-        submission = offer_analysis.read_submission(text, loaded)
+        with offer_analysis.ingestion.cloud_ocr_consent(cloud_ocr_consent):
+            submission = offer_analysis.read_submission(text, loaded)
     except offer_analysis.SubmissionError as e:
         raise HTTPException(e.status_code, e.detail)
     raw_text, email_result = submission.raw_text, submission.email_result

@@ -16,12 +16,22 @@ import shutil
 import numpy as np
 import cv2
 
-from app.services import upi_payment
+from app.services import cloud_vision_ocr, upi_payment
 from typing import Optional, Tuple
 
 logger = logging.getLogger(__name__)
 
 _EASYOCR_READER = None
+_CLOUD_OCR_CONSENT = contextvars.ContextVar("cloud_ocr_consent", default=False)
+
+
+@contextlib.contextmanager
+def cloud_ocr_consent(consented: bool):
+    token = _CLOUD_OCR_CONSENT.set(consented)
+    try:
+        yield
+    finally:
+        _CLOUD_OCR_CONSENT.reset(token)
 
 
 def heavy_ocr_enabled() -> bool:
@@ -55,14 +65,47 @@ def repair_ocr_emails(text: str) -> str:
     return _OCR_SPLIT_EMAIL.sub(r"\1@\2", text) if text else text
 
 
-def run_ocr_on_image(image_np: np.ndarray, filename: str = "document") -> str:
-    """
-    Executes real OCR on a preprocessed image numpy array (EasyOCR -> pytesseract ->
-    PaddleOCR) and repairs OCR-split email addresses in the result.
-    If all engines fail or produce empty output, raises ValueError.
-    """
-    return repair_ocr_emails(_run_ocr_engines(image_np, filename))
+class OCRDeadlineExceeded(ValueError):
+    """The shared OCR time budget for this submission has expired."""
 
+
+def _ocr_seconds_remaining() -> Optional[float]:
+    deadline = _OCR_DEADLINE.get()
+    return None if deadline is None else deadline - time.monotonic()
+
+
+def run_ocr_on_image(image_np: np.ndarray, filename: str = "document", cloud_image_bytes: Optional[bytes] = None) -> str:
+    """Try consented Cloud Vision first, then local OCR, within the shared request deadline."""
+    remaining = _ocr_seconds_remaining()
+    if remaining is not None and remaining <= 0:
+        raise OCRDeadlineExceeded("reading uploaded documents took too long; try fewer or clearer images")
+    if _CLOUD_OCR_CONSENT.get() and cloud_vision_ocr.enabled():
+        try:
+            if cloud_image_bytes is None:
+                ok, encoded = cv2.imencode(".png", image_np)
+                if not ok:
+                    raise ValueError("image could not be prepared for OCR")
+                cloud_image_bytes = encoded.tobytes()
+            remaining = _ocr_seconds_remaining()
+            if remaining is not None and remaining <= 0:
+                raise OCRDeadlineExceeded("reading uploaded documents took too long; try fewer or clearer images")
+            timeout = min(cloud_vision_ocr.DEFAULT_TIMEOUT_SECONDS, remaining) if remaining is not None else None
+            text = cloud_vision_ocr.extract_text(
+                cloud_image_bytes,
+                timeout=timeout if timeout is not None else cloud_vision_ocr.DEFAULT_TIMEOUT_SECONDS,
+            )
+            if text:
+                logger.info("[INGESTION][OCR] Cloud Vision extracted %d characters.", len(text))
+                return repair_ocr_emails(text)
+            logger.info("[INGESTION][OCR] Cloud Vision returned no text; trying local OCR.")
+        except OCRDeadlineExceeded:
+            raise
+        except (ValueError, OSError) as exc:
+            logger.info("[INGESTION][OCR] Cloud Vision unavailable (%s); trying local OCR.", type(exc).__name__)
+    remaining = _ocr_seconds_remaining()
+    if remaining is not None and remaining <= 0:
+        raise OCRDeadlineExceeded("reading uploaded documents took too long; try fewer or clearer images")
+    return repair_ocr_emails(_run_ocr_engines(image_np, filename))
 
 def _run_ocr_engines(image_np: np.ndarray, filename: str = "document") -> str:
     """
@@ -98,10 +141,16 @@ def _run_ocr_engines(image_np: np.ndarray, filename: str = "document") -> str:
             pil_img = PILImage.fromarray(preprocessed)
         else:
             pil_img = PILImage.fromarray(cv2.cvtColor(preprocessed, cv2.COLOR_BGR2RGB))
-        text = pytesseract.image_to_string(pil_img, config='--oem 3 --psm 6', timeout=TESSERACT_TIMEOUT).strip()
+        remaining = _ocr_seconds_remaining()
+        if remaining is not None and remaining <= 0:
+            raise OCRDeadlineExceeded("reading uploaded documents took too long; try fewer or clearer images")
+        timeout = min(TESSERACT_TIMEOUT, remaining) if remaining is not None else TESSERACT_TIMEOUT
+        text = pytesseract.image_to_string(pil_img, config='--oem 3 --psm 3', timeout=max(0.1, timeout)).strip()
         if text and len(text) > 3:
             logger.info("[INGESTION][OCR] pytesseract extracted %d chars from '%s'.", len(text), filename)
             return text
+    except OCRDeadlineExceeded:
+        raise
     except RuntimeError as pyt_err:
         if "timeout" in str(pyt_err).lower():
             # Do not fall through to the heavier engines: they have no time limit.
@@ -188,6 +237,14 @@ def normalize_ocr_characters(text: str) -> str:
     if not text:
         return ""
 
+    # OCR may insert spaces inside printed registration identifiers or around URL dots.
+    text = re.sub(r"(?<![A-Za-z0-9])[UL](?:\s*\d){5}\s*(?:[A-Z]\s*){2}(?:\d\s*){4}(?:[A-Z]\s*){3}(?:\d\s*){6}(?![A-Za-z0-9])",
+                  lambda m: re.sub(r"\s+", "", m.group(0)), text, flags=re.I)
+    text = "\n".join(re.sub(r"(?<=\w)\s*\.\s*(?=\w)", ".", line)
+                       if re.search(r"(?i)\b(?:www|https?://)", line) else line
+                       for line in text.split("\n"))
+    text = re.sub(r"(?i)(@[A-Za-z0-9-]+)(?:\s+\.\s*|\.(?!\s+(?-i:[A-Z])))([A-Za-z0-9-]+)", r"\1.\2", text)
+
     # 1. Fix monetary amounts (e.g. INR O,OOO -> INR 0,000 or Rs 2S,OOO -> Rs 25,000).
     # \b stops matches inside words ("Partners", "founders"); the lookahead requires at
     # least one real digit so words like "Solutions" after "Rs" are never rewritten.
@@ -232,7 +289,7 @@ def normalize_ocr_characters(text: str) -> str:
 # ── Resource guards (checked BEFORE any decoding / rendering) ─────────────────
 MAX_IMAGE_PIXELS = 25_000_000   # 25 MP
 MAX_OCR_PAGES = 10
-OCR_DPI = 200
+OCR_DPI = 300
 MIN_NATIVE_TEXT_CHARS = 20
 
 
@@ -406,6 +463,8 @@ def _extract_pdf_text(file_bytes: bytes, doc: str) -> str:
             page_text = run_ocr_on_image(cv2.cvtColor(np.array(images[0]), cv2.COLOR_RGB2BGR), filename=f"{doc} p{idx}")
             if page_text:
                 ocr_pages.append(page_text)
+        except OCRDeadlineExceeded:
+            raise
         except ValueError as e:
             logger.warning("[INGESTION] %s: OCR failed on page %d (%s).", doc, idx, e)
         if sum(len(t) for t in ocr_pages) > EXTRACT_CHAR_BUDGET:
@@ -444,7 +503,10 @@ def ingest_offer(
                 img = cv2.imdecode(np.frombuffer(file_bytes, np.uint8), cv2.IMREAD_COLOR)
                 if img is None:
                     raise ValueError("file could not be decoded as an image")
-                extracted_str = run_ocr_on_image(img, filename=doc)
+                if _CLOUD_OCR_CONSENT.get():
+                    extracted_str = run_ocr_on_image(img, filename=doc, cloud_image_bytes=file_bytes)
+                else:
+                    extracted_str = run_ocr_on_image(img, filename=doc)
             except ValueError:
                 logger.error("[INGESTION] %s: image OCR failed.", doc)
                 raise

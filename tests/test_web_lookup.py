@@ -52,14 +52,21 @@ def facts(company):
 
 def test_only_the_domain_and_a_legal_suffixed_company_name_are_sent(calls):
     wl.lookup(facts("Brightvale Labs Pvt Ltd"), "hr.brightvale.example")
-    assert len(calls) == 3 and all("brightvale.example" in q for q, _ in calls)
+    assert len(calls) == 2 and all("brightvale.example" in q for q, _ in calls)
     assert any("Brightvale Labs Pvt Ltd" in q for q, _ in calls)
-    assert calls[0][1]["include_answer"] is True
-    assert calls[1][1]["search_depth"] == "advanced" and calls[1][1]["topic"] == "news"
-    assert calls[2][1]["include_domains"] == ["linkedin.com", "glassdoor.com", "ambitionbox.com", "naukri.com"]
+    assert all("include_answer" not in options for _, options in calls)
+    assert any(options.get("search_depth") == "advanced" and options.get("topic") == "news" for _, options in calls)
     calls.clear()
     wl.lookup(facts("Priya Sharma"), "brightvale.example")      # no legal suffix: the name is not sent
     assert calls and not any("Priya" in q for q, _ in calls)
+
+
+def test_legal_company_name_is_searched_without_a_sender_domain(calls):
+    result = wl.lookup(facts("Brightvale Labs Pvt Ltd"), None)
+    assert result["check_name"] == "web_lookup"
+    assert len(calls) == 2
+    assert all("Brightvale Labs Pvt Ltd" in query for query, _ in calls)
+    assert all("@" not in query for query, _ in calls)
 
 
 @pytest.mark.parametrize("domain", ["gmail.com", "infosys.com", None, "not a domain"])
@@ -78,15 +85,19 @@ def test_missing_key_is_reported_and_switch_off_skips(calls, monkeypatch):
 
 
 def test_the_daily_budget_stops_lookups(calls, monkeypatch):
-    monkeypatch.setenv("WEB_SEARCH_DAILY_BUDGET", "4")
+    monkeypatch.setenv("WEB_SEARCH_DAILY_BUDGET", "3")
     results = [wl.lookup(facts(None), D) for _ in range(3)]
-    assert [r is not None for r in results] == [True, False, False] and len(calls) == 3
+    assert [r is not None for r in results] == [True, True, True] and len(calls) == 2
+    assert results[1]["status"] == "insufficient_information"
+    assert "budget is exhausted" in results[1]["details"]
 
 
 def test_a_failed_search_leaves_the_check_out(calls, monkeypatch):
     def boom(q, **options): raise TimeoutError("x")
     monkeypatch.setattr(wl, "_search", boom)
-    assert wl.lookup(facts(None), D) is None
+    result = wl.lookup(facts(None), D)
+    assert result["status"] == "insufficient_information"
+    assert "timed out during the general company search" in result["details"]
 
 
 WEB = {"check_name": "web_lookup", "status": "fail", "score": 0.0, "details": "x"}

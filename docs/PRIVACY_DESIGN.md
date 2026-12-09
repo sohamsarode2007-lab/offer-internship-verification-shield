@@ -98,6 +98,12 @@ only after all digests using that version have expired or been removed.
 
 ## Consent
 
+For OCR, an unchecked per-submission option keeps image and scanned-PDF OCR on
+the configured local engines. When the user checks it and `CLOUD_VISION_API_KEY`
+is configured, image bytes and rendered scanned-PDF pages are sent to Google
+Cloud Vision for text extraction. PDFs with a usable text layer are extracted
+locally. The OCR request content is not stored by this application.
+
 Before the report is sent, show the exact masked selected indicators. Require
 an unchecked-by-default checkbox with this exact wording, version `4`:
 
@@ -133,8 +139,7 @@ is not remembered or stored.
 
 ## Live web search (on when TAVILY_API_KEY is set)
 
-Each check sends Tavily three search queries: general existence, advanced news search for negative reports, and a careers/jobs search restricted to professional platforms. Queries contain the sender's registrable domain and, only when the company name
-has a legal suffix (Pvt, Ltd, LLP, Inc), that name. Never sent: the offer text, a person's name, a phone number, an email
+Each check sends Tavily three search queries: general existence, advanced news search for negative reports, and a careers/jobs search restricted to professional platforms. Queries contain the sender's registrable domain when available and, only when the company name has a legal suffix (Pvt, Ltd, LLP, Inc), that name. A legal company name can be searched without a detected domain. Never sent: the offer text, a person's name, a phone number, an email
 address or a file. Free mailbox domains and known employers' domains are not searched. Results are not stored, cached or
 logged; the verdict is shown once and the stored result keeps only the check name, status and score. Tavily is a third
 party outside India; its retention and region terms were not found, so queries are assumed to be logged by it.
