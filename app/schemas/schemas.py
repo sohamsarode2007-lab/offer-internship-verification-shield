@@ -46,6 +46,7 @@ class AnalyzeResponse(BaseModel):
     company_name: Optional[str] = None
     # What the person could add to strengthen the check: [{id, title, why, how}].
     evidence_hints: List[dict] = Field(default_factory=list)
+    ocr_conflicts: List[dict] = Field(default_factory=list)
     # Official look-ups the person can run themselves: [{id, title, number, url, why, steps, caution}].
     self_checks: List[dict] = Field(default_factory=list)
     # A copyable message asking the employer to confirm the offer, or None: see app/services/employer_message.py.

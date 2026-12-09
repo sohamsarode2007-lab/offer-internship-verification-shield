@@ -48,6 +48,7 @@ export interface AnalyzeResponse {
   company_name?: string | null
   /** What the person could add to strengthen the check. */
   evidence_hints?: { id: string; title: string; why: string; how: string }[]
+  ocr_conflicts?: { field: 'domain' | 'registration'; candidates: string[] }[]
   /** Official look-ups the person can run themselves (e.g. the Udyam number page). */
   evidence_meta?: { check_name: string; source: string; affects: string; confidence: string; freshness: string; limits?: string; rule_version: string; checked_at: string }[]
   evidence_checklist?: { id: string; title: string; status: 'present' | 'missing' | 'could_not_check'; advice: string }[]

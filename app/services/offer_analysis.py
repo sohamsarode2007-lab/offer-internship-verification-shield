@@ -5,6 +5,8 @@ everything else lives here so it can be tested and reused without a web request.
 """
 import logging
 import os
+import re
+from urllib.parse import urlsplit
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -49,6 +51,7 @@ class Submission:
     raw_text: str
     email_result: Optional[dict] = None          # parsed .eml headers/body, in memory only
     file_texts: list = field(default_factory=list)
+    ocr_conflicts: list = field(default_factory=list)
 
 
 @dataclass
@@ -103,12 +106,54 @@ def read_submission(text: Optional[str], loaded: list) -> Submission:
     return Submission(raw_text=raw_text, email_result=email_result, file_texts=file_texts)
 
 
-def run_checks(db: Session, submission: Submission, online_lookups: bool = False) -> Analysis:
+def apply_evidence_corrections(facts: dict, conflicts: list, domain_input: Optional[str] = None,
+                               registration_input: Optional[str] = None) -> dict:
+    conflict_fields = {item["field"] for item in conflicts}
+    if "domain" in conflict_fields and not domain_input:
+        facts["sender_email"] = fact_extraction.create_field_dict(None, 0.0)
+        facts["sender_domain"] = fact_extraction.create_field_dict(None, 0.0)
+        facts["domain"] = None
+    if "registration" in conflict_fields and not registration_input:
+        for key in ("gstin", "cin"):
+            facts[key] = fact_extraction.create_field_dict(None, 0.0)
+    if domain_input:
+        value = domain_input.strip()
+        value = re.sub(r"(?i)^(?:company\s+)?(?:website|domain)\s*[:\-–—]\s*", "", value)
+        email = fact_extraction.EMAIL_PATTERN.fullmatch(value)
+        if email:
+            domain = email.group(1)
+        elif "://" in value or value.lower().startswith("www.") or "/" in value:
+            parsed = urlsplit(value if "://" in value else f"https://{value}")
+            domain = parsed.hostname or ""
+        else:
+            domain = value
+        if not re.fullmatch(r"(?i)[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?(?:\.[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?)+", domain):
+            raise SubmissionError(422, "Enter a website domain such as company.example, or a full website address.")
+        field_value = fact_extraction.create_field_dict(domain.lower(), 1.0)
+        facts["sender_email"] = fact_extraction.create_field_dict(email.group(0) if email else None, 1.0 if email else 0.0)
+        facts["sender_domain"] = field_value
+        facts["domain"] = field_value["value"]
+    if registration_input:
+        value = re.sub(r"(?i)^(?:CIN|GSTIN)\s*[:#\-–—]?\s*", "", registration_input.strip())
+        value = re.sub(r"\s+", "", value).upper()
+        key = next((name for name, regex in (
+            ("gstin", fact_extraction.GSTIN_PATTERN), ("cin", fact_extraction.CIN_PATTERN),
+        ) if regex.fullmatch(value)), None)
+        if not key:
+            raise SubmissionError(422, "Enter a validly formatted CIN or GSTIN in the registration number field.")
+        for name in ("gstin", "cin"):
+            facts[name] = fact_extraction.create_field_dict(value if name == key else None, 1.0 if name == key else 0.0)
+    return facts
+
+
+def run_checks(db: Session, submission: Submission, online_lookups: bool = False,
+               confirmed_domain: Optional[str] = None, confirmed_registration: Optional[str] = None) -> Analysis:
     """Extract facts, run every check and score them. Nothing here stores anything."""
     from concurrent.futures import ThreadPoolExecutor
 
     raw_text, email_result = submission.raw_text, submission.email_result
     facts = fact_extraction.extract_facts(raw_text)
+    facts = apply_evidence_corrections(facts, submission.ocr_conflicts, confirmed_domain, confirmed_registration)
     if email_result:
         body_email = facts.get("sender_email", {}).get("value")
         body_domain = facts.get("sender_domain", {}).get("value") if body_email else None

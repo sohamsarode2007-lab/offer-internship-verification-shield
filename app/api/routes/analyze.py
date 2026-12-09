@@ -86,6 +86,8 @@ def analyze_offer(
     files: List[UploadFile] = File(default=[]),
     link_lookups: bool = Form(False),
     cloud_ocr_consent: bool = Form(False),
+    confirmed_domain: Optional[str] = Form(None),
+    confirmed_registration: Optional[str] = Form(None),
     db: Session = Depends(get_db)
 ):
     """
@@ -97,7 +99,8 @@ def analyze_offer(
     and per-check results are persisted.
     """
     with contextlib.contextmanager(analyze_slot)():
-        return _analyze_offer_impl(request, text, file, files, link_lookups, cloud_ocr_consent, db)
+        return _analyze_offer_impl(request, text, file, files, link_lookups, cloud_ocr_consent,
+                                   confirmed_domain, confirmed_registration, db)
 
 
 def _analyze_offer_impl(
@@ -107,6 +110,8 @@ def _analyze_offer_impl(
     files: List[UploadFile],
     link_lookups: bool,
     cloud_ocr_consent: bool,
+    confirmed_domain: Optional[str],
+    confirmed_registration: Optional[str],
     db: Session,
 ):
     uploads = [u for u in ([file] if file is not None else []) + list(files or []) if u.filename]
@@ -138,13 +143,20 @@ def _analyze_offer_impl(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT,
                             "Send an .eml on its own so its sender checks can run; other files can be checked separately.")
     try:
-        with offer_analysis.ingestion.cloud_ocr_consent(cloud_ocr_consent):
+        with offer_analysis.ingestion.cloud_ocr_consent(cloud_ocr_consent), \
+                offer_analysis.ingestion.collect_ocr_conflicts() as ocr_conflicts:
             submission = offer_analysis.read_submission(text, loaded)
+            submission.ocr_conflicts = ocr_conflicts
     except offer_analysis.SubmissionError as e:
         raise HTTPException(e.status_code, e.detail)
     raw_text, email_result = submission.raw_text, submission.email_result
 
-    analysis = offer_analysis.run_checks(db, submission, online_lookups=link_lookups)
+    try:
+        analysis = offer_analysis.run_checks(db, submission, online_lookups=link_lookups,
+                                             confirmed_domain=confirmed_domain,
+                                             confirmed_registration=confirmed_registration)
+    except offer_analysis.SubmissionError as e:
+        raise HTTPException(e.status_code, e.detail)
     facts, check_dicts, scoring_res = analysis.facts, analysis.check_dicts, analysis.scoring
     report_indicators, signature, gstin_check = analysis.report_indicators, analysis.signature, analysis.gstin_check
     overall_risk_score = scoring_res["overall_risk_score"]
@@ -232,4 +244,7 @@ def _analyze_offer_impl(
                 for n in [name for name, _ in loaded]
                 + ([att["filename"] for att in email_result.get("attachments", [])] if email_result else [])
             )),
+        ocr_conflicts=[item for item in submission.ocr_conflicts
+                       if not (item["field"] == "domain" and confirmed_domain)
+                       and not (item["field"] == "registration" and confirmed_registration)],
     )

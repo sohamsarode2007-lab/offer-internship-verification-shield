@@ -351,6 +351,7 @@ def _campaign_linked(db: Session, seed_reports: set, seed_type: str, seed_digest
         return False
     rows = db.query(CommunityIndicator.report_id, CommunityReport.created_at).join(CommunityReport).filter(
         CommunityReport.withdrawn.is_(False), CommunityReport.is_demo.is_(False),
+        CommunityReport.consent_version == CONSENT_VERSION,
         or_(*[and_(CommunityIndicator.indicator_type == b.indicator_type, CommunityIndicator.digest == b.digest,
                    CommunityIndicator.key_version == b.key_version) for b in bridges])).all()
     cluster = {report_id: created for report_id, created in rows}

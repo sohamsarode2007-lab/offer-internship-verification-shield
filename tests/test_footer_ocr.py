@@ -1,0 +1,67 @@
+import numpy as np
+import pytest
+import cv2
+
+from app.services import fact_extraction, ingestion, offer_analysis
+
+
+@pytest.mark.parametrize(("first", "footer", "field"), [
+    ("Website: www.visp.example", "Website: www.vispl.example", "domain"),
+    ("CIN U00000ZZ2020PTC000000", "CIN U00000ZZ2021PTC000000", "registration"),
+])
+def test_footer_ocr_records_only_differing_readings(monkeypatch, first, footer, field):
+    monkeypatch.setattr(ingestion, "run_ocr_on_image", lambda *_args, **_kwargs: footer)
+    image = np.zeros((100, 100, 3), dtype=np.uint8)
+    with ingestion.collect_ocr_conflicts() as conflicts:
+        ingestion._compare_footer_ocr(first, image, "<test upload>")
+    assert len(conflicts) == 1
+    assert conflicts[0]["field"] == field
+    assert len(conflicts[0]["candidates"]) == 2
+
+
+def test_footer_ocr_does_not_prompt_when_readings_match(monkeypatch):
+    monkeypatch.setattr(ingestion, "run_ocr_on_image", lambda *_args, **_kwargs: "Website: www.quillmere.example")
+    with ingestion.collect_ocr_conflicts() as conflicts:
+        ingestion._compare_footer_ocr("Website: www.quillmere.example", np.zeros((100, 100, 3)), "<test upload>")
+    assert conflicts == []
+
+
+def test_footer_reading_prompts_when_full_pass_missed_a_domain(monkeypatch):
+    monkeypatch.setattr(ingestion, "run_ocr_on_image", lambda *_args, **_kwargs: "Website: www.quillmere.example")
+    with ingestion.collect_ocr_conflicts() as conflicts:
+        ingestion._compare_footer_ocr("Offer text with no website", np.zeros((100, 100, 3)), "<test upload>")
+    assert conflicts == [{"field": "domain", "candidates": ["quillmere.example"]}]
+
+
+def test_analyze_returns_footer_disagreement_for_confirmation(api_client, monkeypatch):
+    readings = iter(("Offer contact hr@visp.example", "Website www.vispl.example"))
+    monkeypatch.setattr(ingestion, "run_ocr_on_image", lambda *_args, **_kwargs: next(readings))
+    ok, encoded = cv2.imencode(".png", np.full((100, 100, 3), 255, dtype=np.uint8))
+    assert ok
+    response = api_client.post("/analyze", files={"file": ("offer.png", encoded.tobytes(), "image/png")})
+    assert response.status_code == 200, response.text
+    conflicts = response.json()["ocr_conflicts"]
+    assert conflicts == [{"field": "domain", "candidates": ["visp.example", "vispl.example"]}]
+    domain_check = next(check for check in response.json()["checks"] if check["check_name"] == "domain_verification")
+    assert domain_check["status"] != "fail"
+
+
+def test_disputed_ocr_fields_are_omitted_until_user_confirms_or_corrects_them():
+    text = "Website: www.wrong.example CIN U00000ZZ2020PTC000000"
+    conflicts = [{"field": "domain", "candidates": ["wrong.example", "right.example"]},
+                 {"field": "registration", "candidates": ["U00000ZZ2020PTC000000", "U00000ZZ2021PTC000000"]}]
+    facts = fact_extraction.extract_facts(text)
+    offer_analysis.apply_evidence_corrections(facts, conflicts)
+    assert facts["sender_domain"]["value"] is None
+    assert facts["cin"]["value"] is None
+
+    facts = fact_extraction.extract_facts(text)
+    offer_analysis.apply_evidence_corrections(facts, conflicts, "https://right.example/careers", "CIN – U00000ZZ2021PTC000000")
+    assert facts["sender_domain"]["value"] == "right.example"
+    assert facts["cin"]["value"] == "U00000ZZ2021PTC000000"
+
+
+def test_structured_registration_input_rejects_unrecognized_values():
+    facts = fact_extraction.extract_facts("A fictional offer")
+    with pytest.raises(offer_analysis.SubmissionError):
+        offer_analysis.apply_evidence_corrections(facts, [], registration_input="CIN- not-a-number")

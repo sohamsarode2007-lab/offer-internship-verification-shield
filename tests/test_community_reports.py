@@ -416,6 +416,19 @@ def test_two_reports_tied_to_a_wider_cluster_add_linked_points(db):
     assert "linked to a wider set of reports" in match["details"]
 
 
+def test_older_consent_bridge_reports_do_not_expand_campaign(db):
+    phone, upi = campaign(db, extra_reports=2)
+    bridge_rows = db.query(CommunityIndicator).filter_by(
+        indicator_type="upi", digest=upi["digest"], key_version=upi["key_version"]).all()
+    bridge_only_ids = [row.report_id for row in bridge_rows
+                       if db.query(CommunityIndicator).filter_by(report_id=row.report_id).count() == 1]
+    assert len(bridge_only_ids) == 2
+    db.query(CommunityReport).filter(CommunityReport.id.in_(bridge_only_ids)).update(
+        {CommunityReport.consent_version: cr.CONSENT_VERSION - 1}, synchronize_session=False)
+    db.commit()
+    assert cr.lookup_community(db, [phone], LINK_SIG)["risk_points"] == 0
+
+
 def test_cluster_below_four_reports_adds_nothing(db):
     phone, _ = campaign(db, extra_reports=1)
     assert cr.lookup_community(db, [phone], LINK_SIG)["risk_points"] == 0

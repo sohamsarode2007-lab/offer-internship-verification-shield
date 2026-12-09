@@ -8,6 +8,7 @@ import App from './App'
 import { CONSENT_TEXT, CONSENT_VERSION } from './consent'
 import type { AnalyzeResponse, ReportableIndicator } from './api/types'
 import * as api from './api/client'
+import * as summaryCard from './summaryCard'
 import styles from './App.module.css'
 
 vi.mock('./api/client', async importOriginal => {
@@ -145,6 +146,12 @@ describe('Cloud Vision OCR consent', () => {
 })
 
 describe('analysis result', () => {
+  it('shows an error if the visual summary cannot be downloaded', async () => {
+    vi.spyOn(summaryCard, 'downloadSummaryCard').mockRejectedValueOnce(new Error('render failed'))
+    const user = await showResult(payload())
+    await user.click(screen.getByRole('button', { name: 'Download visual summary' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Could not create the image/)
+  })
   it.each([
     { band: 'high risk', title: 'High risk', className: styles.highRisk },
     { band: 'insufficient evidence, verify manually', title: 'Insufficient evidence', className: styles.manual },
@@ -437,8 +444,25 @@ describe('add evidence and check again', () => {
   it('asks for something to add instead of sending an empty re-check', async () => {
     const user = await showResult(payload({ evidence_hints: hints }))
     await user.click(await screen.findByRole('button', { name: 'Check again with this' }))
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Add some text or choose a file/)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Add a correction, more details or a file/)
     expect(vi.mocked(api.analyze)).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends website and registration corrections as structured values', async () => {
+    const user = await showResult(payload({ evidence_hints: hints }))
+    vi.mocked(api.analyze).mockResolvedValueOnce(payload({ evidence_hints: hints }))
+    await user.type(screen.getByLabelText('Company website or email domain'), 'vispl.example')
+    await user.type(screen.getByLabelText('Company CIN or GSTIN'), 'U00000ZZ2020PTC000000')
+    await user.click(screen.getByRole('button', { name: 'Check again with this' }))
+    await waitFor(() => expect(vi.mocked(api.analyze).mock.calls[1][4]).toEqual({ domain: 'vispl.example', registration: 'U00000ZZ2020PTC000000' }))
+  })
+
+  it('requires confirmation when footer OCR readings disagree', async () => {
+    const user = await showResult(payload({ evidence_hints: hints, ocr_conflicts: [{ field: 'domain', candidates: ['visp.example', 'vispl.example'] }] }))
+    const button = screen.getByRole('button', { name: 'Check again with this' })
+    expect(button).toBeDisabled()
+    await user.click(screen.getByRole('radio', { name: 'vispl.example' }))
+    expect(button).toBeEnabled()
   })
 
   describe('self checks', () => {

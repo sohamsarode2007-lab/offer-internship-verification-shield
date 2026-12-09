@@ -23,6 +23,7 @@ logger = logging.getLogger(__name__)
 
 _EASYOCR_READER = None
 _CLOUD_OCR_CONSENT = contextvars.ContextVar("cloud_ocr_consent", default=False)
+_OCR_CONFLICTS = contextvars.ContextVar("ocr_conflicts", default=None)
 
 
 @contextlib.contextmanager
@@ -32,6 +33,74 @@ def cloud_ocr_consent(consented: bool):
         yield
     finally:
         _CLOUD_OCR_CONSENT.reset(token)
+
+
+@contextlib.contextmanager
+def collect_ocr_conflicts():
+    conflicts = []
+    token = _OCR_CONFLICTS.set(conflicts)
+    try:
+        yield conflicts
+    finally:
+        _OCR_CONFLICTS.reset(token)
+
+
+def _compare_footer_ocr(full_text: str, image: np.ndarray, filename: str) -> None:
+    collector = _OCR_CONFLICTS.get()
+    if collector is None or image is None or image.size == 0:
+        return
+    try:
+        from app.services import fact_extraction
+        footer = image[max(0, int(image.shape[0] * 0.76)):]
+        if footer.size == 0:
+            return
+        scale = min(3.0, 1800 / max(1, footer.shape[1]))
+        if scale > 1:
+            footer = cv2.resize(footer, None, fx=scale, fy=scale, interpolation=cv2.INTER_CUBIC)
+        primary = fact_extraction.extract_facts(full_text)
+        footer_text = run_ocr_on_image(footer, filename=f"{filename} footer")
+        secondary = fact_extraction.extract_facts(footer_text)
+        for field, label in (("sender_domain", "domain"), ("gstin", "registration"), ("cin", "registration")):
+            left = primary.get(field, {}).get("value")
+            right = secondary.get(field, {}).get("value")
+            if right and (not left or left.casefold() != right.casefold()):
+                prior = next((item for item in collector if item["field"] == label), None)
+                values = list(dict.fromkeys((prior["candidates"] if prior else []) + [value for value in (left, right) if value]))
+                if prior:
+                    prior["candidates"] = values
+                else:
+                    collector.append({"field": label, "candidates": values})
+    except Exception as exc:
+        logger.info("[INGESTION][OCR] Footer comparison skipped (%s).", type(exc).__name__)
+
+
+def _compare_text_pdf_footer(full_text: str, file_bytes: bytes, filename: str) -> None:
+    if _OCR_CONFLICTS.get() is None:
+        return
+    try:
+        from pypdf import PdfReader
+        import pdf2image
+        reader = PdfReader(io.BytesIO(file_bytes))
+        pages = len(reader.pages)
+        page = reader.pages[-1] if pages else None
+        if page is None:
+            return
+        scale = 200 / 72.0
+        if float(page.mediabox.width) * scale * float(page.mediabox.height) * scale > MAX_IMAGE_PIXELS:
+            return
+        remaining = _ocr_seconds_remaining()
+        if remaining is not None and remaining <= 0:
+            return
+        images = pdf2image.convert_from_bytes(
+            file_bytes, dpi=200, first_page=pages, last_page=pages,
+            timeout=min(POPPLER_TIMEOUT, remaining) if remaining is not None else POPPLER_TIMEOUT,
+            poppler_path=_poppler_path(),
+        )
+        image = cv2.cvtColor(np.array(images[0]), cv2.COLOR_RGB2BGR)
+        if image.shape[0] * image.shape[1] <= MAX_IMAGE_PIXELS:
+            _compare_footer_ocr(full_text, image, filename)
+    except Exception as exc:
+        logger.info("[INGESTION][OCR] PDF footer comparison skipped (%s).", type(exc).__name__)
 
 
 def heavy_ocr_enabled() -> bool:
@@ -422,6 +491,7 @@ def _extract_pdf_text(file_bytes: bytes, doc: str) -> str:
             text = _collect_page_text(pdf.pages)
         if len(text) >= MIN_NATIVE_TEXT_CHARS:
             logger.info("[INGESTION] %s: native text via pdfplumber (%d chars).", doc, len(text))
+            _compare_text_pdf_footer(text, file_bytes, doc)
             return text
     except PdfTooLong:
         raise
@@ -436,6 +506,7 @@ def _extract_pdf_text(file_bytes: bytes, doc: str) -> str:
         text = _collect_page_text(reader.pages)
         if len(text) >= MIN_NATIVE_TEXT_CHARS:
             logger.info("[INGESTION] %s: native text via pypdf (%d chars).", doc, len(text))
+            _compare_text_pdf_footer(text, file_bytes, doc)
             return text
     except PdfTooLong:
         raise
@@ -451,16 +522,20 @@ def _extract_pdf_text(file_bytes: bytes, doc: str) -> str:
         deadline = time.monotonic() + OCR_TOTAL_BUDGET_SECONDS
     ocr_pages = []
     for idx in range(1, page_count + 1):
-        if time.monotonic() > deadline:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
             raise ValueError("reading this scanned PDF took too long; try fewer pages or a text-based PDF")
         try:
             images = pdf2image.convert_from_bytes(file_bytes, dpi=OCR_DPI, first_page=idx, last_page=idx,
-                                                  timeout=POPPLER_TIMEOUT, poppler_path=_poppler_path())
+                                                  timeout=min(POPPLER_TIMEOUT, remaining), poppler_path=_poppler_path())
         except Exception as e:
             raise ValueError(f"scanned PDF could not be rendered for OCR ({type(e).__name__})") from e
         try:
             # pdf2image gives RGB; the OpenCV pipeline expects BGR.
-            page_text = run_ocr_on_image(cv2.cvtColor(np.array(images[0]), cv2.COLOR_RGB2BGR), filename=f"{doc} p{idx}")
+            page_image = cv2.cvtColor(np.array(images[0]), cv2.COLOR_RGB2BGR)
+            page_text = run_ocr_on_image(page_image, filename=f"{doc} p{idx}")
+            if idx == page_count:
+                _compare_footer_ocr(page_text, page_image, f"{doc} p{idx}")
             if page_text:
                 ocr_pages.append(page_text)
         except OCRDeadlineExceeded:
@@ -507,6 +582,7 @@ def ingest_offer(
                     extracted_str = run_ocr_on_image(img, filename=doc, cloud_image_bytes=file_bytes)
                 else:
                     extracted_str = run_ocr_on_image(img, filename=doc)
+                _compare_footer_ocr(extracted_str, img, doc)
             except ValueError:
                 logger.error("[INGESTION] %s: image OCR failed.", doc)
                 raise
