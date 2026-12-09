@@ -6,7 +6,7 @@ FAIL output back and it will be fixed.
 
 ## 1. One command for the outbound features
 
-Put `DATA_GOV_IN_API_KEY` and `WEB_RISK_API_KEY` in the ignored `.env` file, then run:
+Put `DATA_GOV_IN_API_KEY`, `WEB_RISK_API_KEY`, and `TAVILY_API_KEY` in the ignored `.env` file, then run:
 
 ```powershell
 .\.venv\Scripts\python.exe -m scripts.live_checks --careers-domain <a domain you know has a careers page>
@@ -19,6 +19,7 @@ The script reads `.env`, sends only fixed test addresses, never offer text, and 
 | data.gov.in host, key, field names | the host answers with the key and rows carry CIN, CompanyName, CompanyStatus | read the HTTP code it prints; a moved host can be set with `DATA_GOV_IN_BASE_URL` |
 | data.gov.in `filters[CIN]` | looking up an existing CIN returns that company | the API may ignore the filter; the app already treats unrelated rows as "unavailable", but the live registry lookup then adds nothing |
 | Web Risk: test page and harmless page | Google lists its test page and does not list harmless-test.example | 403 usually means the Web Risk API is not enabled for that key; if only the test page is unlisted, confirm Google's current test URL |
+| Tavily live web search | one fixed, non-personal query returns a result; the script never prints the query, result, or key | 401/403 usually means the key is invalid or lacks access; 429 means quota/rate limit. The app's three-query check costs about 4 credits per analysis. |
 | RDAP registration date | example.com, example.org, nixi.in and google.co.in each return a date | the app falls back to WHOIS, then "age unknown"; tell me which TLDs return nothing |
 | Redirect and TLS | http to https redirect followed; expired and wrong-host certificates reported invalid | "stopped before a verdict" means your network blocked it; try another network |
 | Private address refused | localhost is refused | any FAIL here is a security bug: stop and report |

@@ -2,7 +2,7 @@
 Live web-search lookup (Tavily): do search results tie this sender domain to the company, and do they report it?
 
 On by default whenever TAVILY_API_KEY is set; WEB_LOOKUP=0 switches it off. Without a key nothing runs and no row appears.
-Each analysis spends 2 search credits from the daily budget (request_budget "web_search", default 30 credits a day,
+Each analysis spends 4 search credits from the daily budget (request_budget "web_search", default 30 credits a day,
 set WEB_SEARCH_DAILY_BUDGET). When the budget is spent, the key is missing, a call fails or times out, the lookup is
 skipped and the result carries no web row.
 
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 CHECK_NAME = "web_lookup"
 ENDPOINT = "https://api.tavily.com/search"
-CREDITS_PER_ANALYSIS = 2
+CREDITS_PER_ANALYSIS = 4
 MIN_REPORTING_SITES = 2
 _SCAM_WORDS = re.compile(r"\b(?:scam|scammer|fraud|fraudulent|fake|cheat(?:ed|ing)?|phishing|beware|complaints?|duped)\b", re.I)
 
@@ -62,15 +62,17 @@ def _shareable_name(company: Optional[str]) -> Optional[str]:
     return " ".join(words)[:80]
 
 
-def _search(query: str) -> List[Dict[str, Any]]:
+def _search(query: str, **options: Any) -> Dict[str, Any]:
     body = json.dumps({"query": query, "search_depth": "basic", "max_results": 8,
-                       "include_answer": False, "include_raw_content": False}).encode()
+                       "include_answer": False, "include_raw_content": False, **options}).encode()
     req = urllib.request.Request(ENDPOINT, data=body, method="POST", headers={
         "Content-Type": "application/json", "Authorization": f"Bearer {os.getenv('TAVILY_API_KEY')}"})
     timeout = float_env("WEB_LOOKUP_TIMEOUT", 6.0, 1.0, 20.0)
     with urllib.request.urlopen(req, timeout=timeout) as resp:  # fixed https host
         data = json.loads(resp.read(1_000_000).decode("utf-8", "replace"))
-    return [r for r in data.get("results", []) if isinstance(r, dict)]
+    if not isinstance(data, dict):
+        raise ValueError("Tavily returned an invalid response")
+    return data
 
 
 def _site(url: str) -> str:
@@ -78,11 +80,12 @@ def _site(url: str) -> str:
     return registrable_domain(host)[0] or host
 
 
-def assess(domain: str, name: Optional[str], existence: List[Dict], reports: List[Dict]) -> Dict[str, Any]:
+def assess(domain: str, name: Optional[str], existence: List[Dict], reports: List[Dict],
+           professional: Optional[List[Dict]] = None) -> Dict[str, Any]:
     """Pure decision step over search results (no network)."""
     label = re.sub(r"[^a-z0-9]", "", registrable_domain(domain)[1])
     name_tokens = _tokens(name) if name else []
-    own_site_seen = any(_site(r.get("url")) == domain for r in existence)
+    own_site_seen = any(_site(r.get("url")) == domain for r in existence + (professional or []))
     sites, links = set(), []
     for r in reports:
         text = f"{r.get('title', '')} {r.get('content', '')}".lower()
@@ -120,9 +123,17 @@ def lookup(facts: Dict[str, Any], sender_domain: Optional[str]) -> Optional[Dict
     if not request_budget.try_spend("web_search", CREDITS_PER_ANALYSIS):
         return None
     try:
-        existence = _search(f'"{name}" {domain}' if name else f'"{domain}" company')
-        reports = _search(f'"{domain}" scam OR fraud OR complaint' + (f' OR "{name}" scam' if name else ""))
+        subject = f'"{name}"' if name else f'"{domain}"'
+        existence_data = _search(subject + (f' {domain}' if name else ""), include_answer=True)
+        reports_data = _search(f'{subject} {domain} scam OR fraud OR complaint', search_depth="advanced", topic="news")
+        professional_data = _search(f'{subject} {domain} careers OR jobs',
+                                     include_domains=["linkedin.com", "glassdoor.com", "ambitionbox.com", "naukri.com"])
+        existence = existence_data.get("results", [])
+        reports = reports_data.get("results", [])
+        professional = professional_data.get("results", [])
+        if not all(isinstance(rows, list) for rows in (existence, reports, professional)):
+            raise ValueError("Tavily returned invalid search results")
     except Exception as e:
         logger.warning("[WEB_LOOKUP] lookup failed: %s", type(e).__name__)
         return None
-    return assess(domain, name, existence, reports)
+    return assess(domain, name, existence, reports, professional)

@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from app.services import careers_page, link_lookup, ogd_registry, rdap, safe_fetch
+from app.services import careers_page, link_lookup, ogd_registry, rdap, safe_fetch, web_lookup
 
 REQUIRED_FIELDS = {"CIN", "CompanyName", "CompanyStatus"}
 WEB_RISK_TEST_URL = "http://testsafebrowsing.appspot.com/s/malware.html"   # Google's documented test page
@@ -96,6 +96,24 @@ def check_web_risk() -> None:
                    "not listed Google may have changed it, so confirm with Google's current Web Risk test URL before worrying")
 
 
+def check_tavily() -> None:
+    name = "Tavily live web search"
+    if not os.getenv("TAVILY_API_KEY", "").strip():
+        return record("SKIP", name, "TAVILY_API_KEY is not set")
+    try:
+        response = web_lookup._search("Tavily search API documentation", max_results=1)
+    except urllib.error.HTTPError as exc:
+        return record("FAIL", name, f"HTTP {exc.code} from api.tavily.com (401/403: key or access; 429: quota)")
+    except Exception as exc:
+        return record("FAIL", name, f"could not complete a search request: {type(exc).__name__}")
+    rows = response.get("results")
+    if not isinstance(rows, list) or not rows:
+        return record("FAIL", name, "API answered but returned no search results")
+    if not isinstance(rows[0], dict) or not rows[0].get("url"):
+        return record("FAIL", name, "API answered with an unexpected result shape")
+    record("PASS", name, "authenticated search returned results; query and result content were not printed")
+
+
 def check_redirects_and_tls() -> None:
     name = "redirect and TLS handling"
     os.environ.setdefault("LINK_LOOKUPS", "1")
@@ -146,7 +164,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--careers-domain")
     args = parser.parse_args()
-    check_ogd(); check_web_risk(); check_rdap(); check_redirects_and_tls(); check_careers(args.careers_domain)
+    check_ogd(); check_web_risk(); check_tavily(); check_rdap(); check_redirects_and_tls(); check_careers(args.careers_domain)
     failed = sum(1 for s, _, _ in results if s == "FAIL")
     print(f"\n{sum(1 for s, _, _ in results if s == 'PASS')} passed, {failed} failed, "
           f"{sum(1 for s, _, _ in results if s == 'SKIP')} skipped")

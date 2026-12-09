@@ -133,7 +133,7 @@ is not remembered or stored.
 
 ## Live web search (on when TAVILY_API_KEY is set)
 
-Each check sends Tavily two search queries containing the sender's registrable domain and, only when the company name
+Each check sends Tavily three search queries: general existence, advanced news search for negative reports, and a careers/jobs search restricted to professional platforms. Queries contain the sender's registrable domain and, only when the company name
 has a legal suffix (Pvt, Ltd, LLP, Inc), that name. Never sent: the offer text, a person's name, a phone number, an email
 address or a file. Free mailbox domains and known employers' domains are not searched. Results are not stored, cached or
 logged; the verdict is shown once and the stored result keeps only the check name, status and score. Tavily is a third
