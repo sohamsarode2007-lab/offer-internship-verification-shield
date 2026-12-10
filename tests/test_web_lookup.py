@@ -143,3 +143,10 @@ def test_config_reports_whether_web_search_is_available(api_client, monkeypatch)
     assert api_client.get("/config").json()["web_lookup"] is True
     monkeypatch.setenv("WEB_LOOKUP", "0")
     assert api_client.get("/config").json()["web_lookup"] is False
+
+
+def test_one_analysis_sends_exactly_two_searches_and_spends_three_credits(calls):
+    wl.lookup(facts("Quillmere Analytics Limited"), D)
+    assert len(calls) == 2
+    assert sorted(opts.get("search_depth", "basic") for _, opts in calls) == ["advanced", "basic"]
+    assert wl.CREDITS_PER_ANALYSIS == 3
