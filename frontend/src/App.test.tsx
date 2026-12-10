@@ -444,25 +444,101 @@ describe('add evidence and check again', () => {
   it('asks for something to add instead of sending an empty re-check', async () => {
     const user = await showResult(payload({ evidence_hints: hints }))
     await user.click(await screen.findByRole('button', { name: 'Check again with this' }))
-    expect((await screen.findByRole('alert')).textContent).toMatch(/Add a correction, more details or a file/)
+    expect((await screen.findByRole('alert')).textContent).toMatch(/Add more details or a file first/)
     expect(vi.mocked(api.analyze)).toHaveBeenCalledTimes(1)
   })
 
-  it('sends website and registration corrections as structured values', async () => {
-    const user = await showResult(payload({ evidence_hints: hints }))
-    vi.mocked(api.analyze).mockResolvedValueOnce(payload({ evidence_hints: hints }))
-    await user.type(screen.getByLabelText('Company website or email domain'), 'vispl.example')
-    await user.type(screen.getByLabelText('Company CIN or GSTIN'), 'U00000ZZ2020PTC000000')
-    await user.click(screen.getByRole('button', { name: 'Check again with this' }))
-    await waitFor(() => expect(vi.mocked(api.analyze).mock.calls[1][4]).toEqual({ domain: 'vispl.example', registration: 'U00000ZZ2020PTC000000' }))
+  it('has no manual website or registration fields on the result page', async () => {
+    await showResult(payload({ evidence_hints: hints }))
+    expect(screen.queryByLabelText('Company website or email domain')).toBeNull()
+    expect(screen.queryByLabelText('Company CIN or GSTIN')).toBeNull()
   })
 
-  it('requires confirmation when footer OCR readings disagree', async () => {
-    const user = await showResult(payload({ evidence_hints: hints, ocr_conflicts: [{ field: 'domain', candidates: ['visp.example', 'vispl.example'] }] }))
-    const button = screen.getByRole('button', { name: 'Check again with this' })
-    expect(button).toBeDisabled()
-    await user.click(screen.getByRole('radio', { name: 'vispl.example' }))
-    expect(button).toBeEnabled()
+  describe('confirming what OCR read', () => {
+    const needsConfirmation = { status: 'needs_confirmation' as const, ocr_conflicts: [{ field: 'domain' as const, candidates: ['visp.example', 'vispl.example'] }] }
+    async function reachConfirmation(first: unknown = needsConfirmation) {
+      vi.mocked(api.analyze).mockResolvedValueOnce(first as never)
+      const user = userEvent.setup()
+      render(<App />)
+      await user.type(screen.getByLabelText('Paste offer text'), 'Test offer text')
+      await user.click(screen.getByRole('button', { name: 'Check offer' }))
+      await screen.findByRole('heading', { name: 'Confirm what we read' })
+      return user
+    }
+
+    it('shows the values OCR read, runs no result yet, and waits for a choice', async () => {
+      await reachConfirmation()
+      expect(screen.getByRole('radio', { name: 'visp.example' })).toBeTruthy()
+      expect(screen.getByRole('radio', { name: 'vispl.example' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Confirm and check' })).toBeDisabled()
+      expect(screen.queryByRole('heading', { name: 'High risk' })).toBeNull()
+    })
+
+    it('sends the chosen value and then shows the result', async () => {
+      const user = await reachConfirmation()
+      vi.mocked(api.analyze).mockResolvedValueOnce(payload())
+      await user.click(screen.getByRole('radio', { name: 'vispl.example' }))
+      await user.click(screen.getByRole('button', { name: 'Confirm and check' }))
+      expect(await screen.findByRole('heading', { name: 'High risk' })).toBeTruthy()
+      expect(vi.mocked(api.analyze).mock.calls[1][4]).toEqual({ domain: 'vispl.example', registration: undefined })
+    })
+
+    it('lets the person type the printed value instead', async () => {
+      const user = await reachConfirmation()
+      vi.mocked(api.analyze).mockResolvedValueOnce(payload())
+      await user.click(screen.getByRole('radio', { name: 'Something else' }))
+      expect(screen.getByRole('button', { name: 'Confirm and check' })).toBeDisabled()
+      await user.type(screen.getByLabelText(/Type the website or email domain/), 'vispl.example')
+      await user.click(screen.getByRole('button', { name: 'Confirm and check' }))
+      await screen.findByRole('heading', { name: 'High risk' })
+      expect(vi.mocked(api.analyze).mock.calls[1][4]).toEqual({ domain: 'vispl.example', registration: undefined })
+    })
+
+    it('asks about each disputed field and sends both answers', async () => {
+      const user = await reachConfirmation({ status: 'needs_confirmation', ocr_conflicts: [
+        { field: 'domain', candidates: ['visp.example', 'vispl.example'] },
+        { field: 'registration', candidates: ['U00000ZZ2020PTC000000'] }] })
+      vi.mocked(api.analyze).mockResolvedValueOnce(payload())
+      await user.click(screen.getByRole('radio', { name: 'visp.example' }))
+      expect(screen.getByRole('button', { name: 'Confirm and check' })).toBeDisabled()
+      await user.click(screen.getByRole('radio', { name: 'U00000ZZ2020PTC000000' }))
+      await user.click(screen.getByRole('button', { name: 'Confirm and check' }))
+      await screen.findByRole('heading', { name: 'High risk' })
+      expect(vi.mocked(api.analyze).mock.calls[1][4]).toEqual({ domain: 'visp.example', registration: 'U00000ZZ2020PTC000000' })
+    })
+
+    it('can skip the disputed values', async () => {
+      const user = await reachConfirmation()
+      vi.mocked(api.analyze).mockResolvedValueOnce(payload())
+      await user.click(screen.getByRole('button', { name: 'Skip these and check anyway' }))
+      await screen.findByRole('heading', { name: 'High risk' })
+      expect(vi.mocked(api.analyze).mock.calls[1][4]).toEqual({ skip: true })
+    })
+
+    it('goes back to the form with what was entered', async () => {
+      const user = await reachConfirmation()
+      await user.click(screen.getByRole('button', { name: 'Back' }))
+      expect((screen.getByLabelText('Paste offer text') as HTMLTextAreaElement).value).toBe('Test offer text')
+    })
+
+    it('shows a server complaint about a typed value without leaving the screen', async () => {
+      const user = await reachConfirmation()
+      vi.mocked(api.analyze).mockRejectedValueOnce(new Error('Enter a website domain such as company.example.'))
+      await user.click(screen.getByRole('radio', { name: 'Something else' }))
+      await user.type(screen.getByLabelText(/Type the website or email domain/), 'not a domain')
+      await user.click(screen.getByRole('button', { name: 'Confirm and check' }))
+      expect((await screen.findByRole('alert')).textContent).toMatch(/Enter a website domain/)
+      expect(screen.getByRole('heading', { name: 'Confirm what we read' })).toBeTruthy()
+    })
+
+    it('returns to the earlier result when a re-check needs confirmation and the person goes back', async () => {
+      const user = await showResult(payload({ evidence_hints: hints }))
+      vi.mocked(api.analyze).mockResolvedValueOnce(needsConfirmation)
+      await user.type(screen.getByLabelText('More details to add'), 'More text')
+      await user.click(screen.getByRole('button', { name: 'Check again with this' }))
+      await user.click(await screen.findByRole('button', { name: 'Back' }))
+      expect(await screen.findByRole('heading', { name: 'High risk' })).toBeTruthy()
+    })
   })
 
   describe('self checks', () => {
