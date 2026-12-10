@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { analyze, loadConfig, loadDashboard, loadSources, SENDERS_CSV_URL, submitDispute, submitReport, verifyDispute, WEEKLY_CSV_URL, withdrawReport } from './api/client'
 import { buildInvestigationReport } from './investigationReport'
 import { CONSENT_TEXT, CONSENT_VERSION, LINK_CONSENT_TEXT, WEB_CONSENT_TEXT, CLOUD_OCR_CONSENT_TEXT } from './consent'
-import type { AnalyzeResponse, CheckResult, DisputeRequest, InstitutionDashboard, ReportableIndicator, RiskBand, ScamCategory, TopSender } from './api/types'
+import type { AnalyzeResponse, CheckResult, ConfirmationNeeded, DisputeRequest, InstitutionDashboard, OcrConflict, OcrCorrections, ReportableIndicator, RiskBand, ScamCategory, TopSender } from './api/types'
 import styles from './App.module.css'
 import { RiskDial } from './RiskDial'
 import { takeSharedText } from './share'
@@ -34,9 +34,11 @@ function Shell({ children }: { children: React.ReactNode }) { return <><Header/>
 
 type Submitted = { text: string; file: File | File[] | null; cloudOcrAvailable?: boolean; cloudOcrConsent?: boolean; onlineLookupsAvailable?: boolean; onlineLookupsEnabled?: boolean }
 
-function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitted) => void }) {
-  const [text, setText] = useState('')
-  const [files, setFiles] = useState<File[]>([])
+type SubmitInput = (input: Submitted, corrections?: OcrCorrections) => Promise<void>
+
+function Home({ onSubmit, initial }: { onSubmit: SubmitInput; initial?: Submitted }) {
+  const [text, setText] = useState(initial?.text ?? '')
+  const [files, setFiles] = useState<File[]>(() => initial?.file ? (Array.isArray(initial.file) ? initial.file : [initial.file]) : [])
   const file: File | File[] | null = files.length === 0 ? null : files.length === 1 ? files[0] : files
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -62,7 +64,7 @@ function Home({ onResult }: { onResult: (result: AnalyzeResponse, input: Submitt
     if (!text.trim() && !file) { setError('Paste offer text or choose a file to check.'); return }
     setBusy(true)
     const hasScannableUpload = files.some(f => /\.(pdf|png|jpe?g|bmp|tiff)$/i.test(f.name))
-    try { onResult(await analyze(text, file, linkOffer && linkConsent, cloudOcrAvailable && hasScannableUpload && cloudOcrConsent), { text, file, cloudOcrAvailable, cloudOcrConsent: cloudOcrAvailable && hasScannableUpload && cloudOcrConsent, onlineLookupsAvailable: linkOffer, onlineLookupsEnabled: linkOffer && linkConsent }); window.scrollTo({ top: 0, behavior: 'instant' }) }
+    try { await onSubmit({ text, file, cloudOcrAvailable, cloudOcrConsent: cloudOcrAvailable && hasScannableUpload && cloudOcrConsent, onlineLookupsAvailable: linkOffer, onlineLookupsEnabled: linkOffer && linkConsent }); window.scrollTo({ top: 0, behavior: 'instant' }) }
     catch (err) { setError(err instanceof Error ? err.message : 'The request failed. Try again.') }
     finally { setBusy(false) }
   }
@@ -179,27 +181,23 @@ function WhyList({ result }: { result: AnalyzeResponse }) {
   return result.risk_factors?.length > 0 ? <section className={styles.why}><h2>Why</h2><ul>{result.risk_factors.map((factor, i) => <li key={i}>{factor}</li>)}</ul></section> : null
 }
 
-function AddEvidence({ result, input, onResult }: { result: AnalyzeResponse; input: Submitted; onResult: (result: AnalyzeResponse, input: Submitted) => void }) {
+function AddEvidence({ result, input, onSubmit }: { result: AnalyzeResponse; input: Submitted; onSubmit: SubmitInput }) {
   const checklist = result.evidence_checklist ?? []
   const hints = result.evidence_hints?.length ? result.evidence_hints : checklist
     .filter(item => item.status !== 'present')
     .map(item => ({ id: item.id, title: item.title, why: item.advice, how: `Add ${item.title.toLowerCase()} to strengthen this check.` }))
   const [extra, setExtra] = useState('')
-  const [domainCorrection, setDomainCorrection] = useState('')
-  const [registrationCorrection, setRegistrationCorrection] = useState('')
   const [file, setFile] = useState<File | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [cloudOcrConsent, setCloudOcrConsent] = useState(true)
   const [onlineLookupsConsent, setOnlineLookupsConsent] = useState(input.onlineLookupsEnabled ?? false)
-  const hasUnconfirmedOcrConflict = (result.ocr_conflicts ?? []).some(conflict =>
-    !(conflict.field === 'domain' ? domainCorrection : registrationCorrection).trim())
   const fileId = useId()
   const fileRef = useRef<HTMLInputElement>(null)
-  if (!hints.length && !result.ocr_conflicts?.length) return null
+  if (!hints.length) return null
   async function recheck(event: FormEvent) {
     event.preventDefault(); setError('')
-    if (!extra.trim() && !file && !domainCorrection.trim() && !registrationCorrection.trim()) { setError('Add a correction, more details or a file first.'); return }
+    if (!extra.trim() && !file) { setError('Add more details or a file first.'); return }
   const priorFiles = input.file ? (Array.isArray(input.file) ? input.file : [input.file]) : []
   const nextFiles = file ? [...priorFiles, file] : priorFiles
   if (nextFiles.length > 5 || nextFiles.some(f => f.name.toLowerCase().endsWith('.eml')) && nextFiles.length > 1) {
@@ -209,10 +207,9 @@ function AddEvidence({ result, input, onResult }: { result: AnalyzeResponse; inp
   const next = { text: [input.text, extra.trim()].filter(Boolean).join('\n\n'), file: nextFiles.length === 0 ? null : nextFiles.length === 1 ? nextFiles[0] : nextFiles, cloudOcrAvailable: input.cloudOcrAvailable, cloudOcrConsent: Boolean(input.cloudOcrConsent || file && /\.(pdf|png|jpe?g|bmp|tiff)$/i.test(file.name) && cloudOcrConsent), onlineLookupsAvailable: input.onlineLookupsAvailable, onlineLookupsEnabled: Boolean(input.onlineLookupsAvailable && onlineLookupsConsent) }
     setBusy(true)
     try {
-      const updated = await analyze(next.text, next.file, next.onlineLookupsEnabled, next.cloudOcrConsent, { domain: domainCorrection, registration: registrationCorrection })
-      setExtra(''); setFile(null); setCloudOcrConsent(false); setDomainCorrection(''); setRegistrationCorrection('')
+      await onSubmit(next)
+      setExtra(''); setFile(null); setCloudOcrConsent(false)
       if (fileRef.current) fileRef.current.value = ''
-      onResult(updated, next)
       window.scrollTo({ top: 0, behavior: 'instant' })
     }
     catch (err) { setError(err instanceof Error ? err.message : 'The request failed. Try again.') }
@@ -221,23 +218,13 @@ function AddEvidence({ result, input, onResult }: { result: AnalyzeResponse; inp
   return <section className={styles.addEvidence}><h2>Make this check stronger</h2>
     <ul className={styles.hintCards}>{hints.map(h => <li key={h.id}><strong>{h.title}</strong><span>{h.why}</span><em>{h.how}</em></li>)}</ul>
     <form onSubmit={recheck}>
-      <div className={styles.correctionFields}>
-        <label><span>Company website or email domain</span><input value={domainCorrection} onChange={e => setDomainCorrection(e.target.value)} disabled={busy} placeholder="For example: company.example" autoComplete="url" /></label>
-        <label><span>Company CIN or GSTIN</span><input value={registrationCorrection} onChange={e => setRegistrationCorrection(e.target.value)} disabled={busy} placeholder="Enter the number as printed" autoComplete="off" /></label>
-      </div>
-      {(result.ocr_conflicts ?? []).map(conflict => <fieldset className={styles.ocrConflict} key={conflict.field}>
-        <legend>Our OCR passes read {conflict.candidates.length > 1 ? 'different' : 'uncertain'} {conflict.field === 'domain' ? 'website or email domains' : 'registration numbers'}. Confirm the value printed there:</legend>
-        {conflict.candidates.map(value => <label key={value}><input type="radio" name={`ocr-${conflict.field}`} checked={(conflict.field === 'domain' ? domainCorrection : registrationCorrection) === value} onChange={() => conflict.field === 'domain' ? setDomainCorrection(value) : setRegistrationCorrection(value)} disabled={busy}/><span>{value}</span></label>)}
-      </fieldset>)}
-      {hasUnconfirmedOcrConflict && <p className={styles.help} role="status">Confirm each differing reading above, or enter the value printed on the document.</p>}
       <label className={styles.textWell}><span>More details to add</span><textarea value={extra} onChange={e => setExtra(e.target.value)} disabled={busy} rows={4} placeholder="Paste a missing sentence or other detail from the offer"/></label>
-      <p className={styles.help}>Use the fields above to correct a website, CIN or GSTIN. Text here adds context; labels alone may not override what was read from a document.</p>
       <label htmlFor={fileId} className={styles.uploadLabel}>Add a file (original email, screenshot or QR code)</label>
       <input ref={fileRef} id={fileId} type="file" accept=".pdf,.png,.jpg,.jpeg,.bmp,.tiff,.eml,.txt" disabled={busy} onChange={e => { setFile(e.target.files?.[0] ?? null); setCloudOcrConsent(true) }}/>
       {input.onlineLookupsAvailable && <label className={styles.consent}><input type="checkbox" checked={onlineLookupsConsent} onChange={e => setOnlineLookupsConsent(e.target.checked)} disabled={busy}/><span>{[LINK_CONSENT_TEXT, WEB_CONSENT_TEXT].join(' ')}</span></label>}
       {input.cloudOcrAvailable && file && /\.(pdf|png|jpe?g|bmp|tiff)$/i.test(file.name) && <label className={styles.consent}><input type="checkbox" checked={cloudOcrConsent} onChange={e => setCloudOcrConsent(e.target.checked)} disabled={busy}/><span>{CLOUD_OCR_CONSENT_TEXT}</span></label>}
       <p className={styles.help}>Earlier files stay included when you add another file (up to five). An .eml must be checked on its own. Nothing you add is stored.</p>
-      <button type="submit" disabled={busy || hasUnconfirmedOcrConflict} aria-busy={busy}>{busy ? <>Checking<span className={styles.checkingDots} aria-hidden="true">•••</span></> : 'Check again with this'}</button>
+      <button type="submit" disabled={busy} aria-busy={busy}>{busy ? <>Checking<span className={styles.checkingDots} aria-hidden="true">•••</span></> : 'Check again with this'}</button>
       {error && <p className={styles.error} role="alert">{error}</p>}
     </form></section>
 }
@@ -289,7 +276,7 @@ function EmployerMessage({ message }: { message: NonNullable<AnalyzeResponse['em
 
 const COPIED_LABEL_MS = 2000
 
-function Result({ result, input, onResult, onClear }: { result: AnalyzeResponse; input: Submitted; onResult: (result: AnalyzeResponse, input: Submitted) => void; onClear: () => void }) {
+function Result({ result, input, onSubmit, onClear }: { result: AnalyzeResponse; input: Submitted; onSubmit: SubmitInput; onClear: () => void }) {
   const [reportOpen, setReportOpen] = useState(false)
   const [copiedSummary, setCopiedSummary] = useState(false)
   const [summaryDownloadError, setSummaryDownloadError] = useState('')
@@ -321,7 +308,7 @@ function Result({ result, input, onResult, onClear }: { result: AnalyzeResponse;
       {summaryDownloadError && <p role="alert" className={styles.error}>{summaryDownloadError}</p>}
       {result.complaint_summary?.trim() && <Complaint summary={result.complaint_summary}/>}
     </div>
-    <div className={styles.evidenceSide}><SafetyActions actions={result.safety_actions ?? []}/><WhyList result={result}/><EvidenceLedger checks={result.checks ?? []} meta={result.evidence_meta ?? []} checklist={result.evidence_checklist ?? []}/><SelfChecks checks={result.self_checks ?? []}/>{result.employer_message && <EmployerMessage message={result.employer_message}/>}<AddEvidence result={result} input={input} onResult={onResult}/></div>
+    <div className={styles.evidenceSide}><SafetyActions actions={result.safety_actions ?? []}/><WhyList result={result}/><EvidenceLedger checks={result.checks ?? []} meta={result.evidence_meta ?? []} checklist={result.evidence_checklist ?? []}/><SelfChecks checks={result.self_checks ?? []}/>{result.employer_message && <EmployerMessage message={result.employer_message}/>}<AddEvidence result={result} input={input} onSubmit={onSubmit}/></div>
     {reportOpen && canReport && result.report_token && <ReportDialog token={result.report_token} indicators={result.reportable_indicators ?? []} onClose={() => setReportOpen(false)}/>}
   </section>
 }
@@ -424,10 +411,58 @@ function HowPage() {
   </article>
 }
 
+const OTHER_VALUE = '__other__'
+const conflictLabels: Record<OcrConflict['field'], string> = { domain: 'website or email domain', registration: 'company registration number (CIN or GSTIN)' }
+
+function ConfirmOcr({ conflicts, onConfirm, onBack }: { conflicts: OcrConflict[]; onConfirm: (corrections: OcrCorrections) => Promise<void>; onBack: () => void }) {
+  const [choice, setChoice] = useState<Record<string, string>>({})
+  const [typed, setTyped] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const valueFor = (field: string) => choice[field] === OTHER_VALUE ? (typed[field] ?? '').trim() : choice[field] ?? ''
+  const ready = conflicts.every(conflict => valueFor(conflict.field))
+  async function send(corrections: OcrCorrections) {
+    setError(''); setBusy(true)
+    try { await onConfirm(corrections); window.scrollTo({ top: 0, behavior: 'instant' }) }
+    catch (err) { setError(err instanceof Error ? err.message : 'The request failed. Try again.') }
+    finally { setBusy(false) }
+  }
+  function confirm(event: FormEvent) {
+    event.preventDefault()
+    if (ready) void send({ domain: valueFor('domain') || undefined, registration: valueFor('registration') || undefined })
+  }
+  return <section className={styles.confirmOcr}><h1>Confirm what we read</h1>
+    <p>We read your document before checking it. Pick the value printed on it, or type it yourself. Nothing is checked until you continue.</p>
+    <form onSubmit={confirm}>
+      {conflicts.map(conflict => <fieldset className={styles.ocrConflict} key={conflict.field}>
+        <legend>{conflict.candidates.length > 1
+          ? `We read the ${conflictLabels[conflict.field]} differently in different parts of the document. Which is printed on it?`
+          : `We could only read the ${conflictLabels[conflict.field]} in part of the document. Is this the one printed on it?`}</legend>
+        {conflict.candidates.map(value => <label key={value}><input type="radio" name={`ocr-${conflict.field}`} checked={choice[conflict.field] === value} onChange={() => setChoice({ ...choice, [conflict.field]: value })} disabled={busy}/><span>{value}</span></label>)}
+        <label><input type="radio" name={`ocr-${conflict.field}`} checked={choice[conflict.field] === OTHER_VALUE} onChange={() => setChoice({ ...choice, [conflict.field]: OTHER_VALUE })} disabled={busy}/><span>Something else</span></label>
+        {choice[conflict.field] === OTHER_VALUE && <input type="text" aria-label={`Type the ${conflictLabels[conflict.field]} printed on the document`} value={typed[conflict.field] ?? ''} onChange={e => setTyped({ ...typed, [conflict.field]: e.target.value })} disabled={busy} autoComplete="off" autoFocus/>}
+      </fieldset>)}
+      <div className={styles.actions}>
+        <button type="submit" disabled={!ready || busy} aria-busy={busy}>{busy ? 'Checking…' : 'Confirm and check'}</button>
+        <button type="button" className={styles.secondaryButton} onClick={() => void send({ skip: true })} disabled={busy}>Skip these and check anyway</button>
+        <button type="button" className={styles.textButton} onClick={onBack} disabled={busy}>Back</button>
+      </div>
+      <p className={styles.help}>Skipping leaves these details out of the check, so the result may be less complete.</p>
+      {error && <p className={styles.error} role="alert">{error}</p>}
+    </form></section>
+}
+
 export default function App() {
   const [result, setResult] = useState<AnalyzeResponse | null>(null)
   const [input, setInput] = useState<Submitted>({ text: '', file: null })
-  const show = (r: AnalyzeResponse, i: Submitted) => { setResult(r); setInput(i) }
+  const [pending, setPending] = useState<OcrConflict[] | null>(null)
+  const submit: SubmitInput = async (next, corrections) => {
+    const args = [next.text, next.file, next.onlineLookupsEnabled ?? false, next.cloudOcrConsent ?? false] as const
+    const response = corrections ? await analyze(...args, corrections) : await analyze(...args)
+    setInput(next)
+    if ((response as ConfirmationNeeded).status === 'needs_confirmation') { setPending((response as ConfirmationNeeded).ocr_conflicts); return }
+    setPending(null); setResult(response as AnalyzeResponse)
+  }
   const path = window.location.pathname.replace(/\/$/, '') || '/'
   let page: React.ReactNode
   if (path === '/withdraw') page = <WithdrawPage/>
@@ -435,7 +470,8 @@ export default function App() {
   else if (path === '/verify-dispute') page = <VerifyDisputePage/>
   else if (path === '/dashboard') page = <DashboardPage/>
   else if (path === '/how-it-works') page = <HowPage/>
-  else if (result && path === '/') page = <Result result={result} input={input} onResult={show} onClear={() => { setResult(null); setInput({ text: '', file: null }) }}/>
-  else page = <Home onResult={show}/>
+  else if (pending && path === '/') page = <ConfirmOcr key={pending.map(c => c.field + c.candidates.join()).join('|')} conflicts={pending} onConfirm={corrections => submit(input, corrections)} onBack={() => setPending(null)}/>
+  else if (result && path === '/') page = <Result result={result} input={input} onSubmit={submit} onClear={() => { setResult(null); setInput({ text: '', file: null }) }}/>
+  else page = <Home onSubmit={submit} initial={input}/>
   return <Shell>{page}</Shell>
 }

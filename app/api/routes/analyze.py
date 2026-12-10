@@ -1,7 +1,7 @@
 import contextlib
 import logging
 import os
-from typing import List, Optional
+from typing import List, Optional, Union
 
 from app.api.request_limits import analyze_slot
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile, HTTPException, status
@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.limiter import limiter, RATE_LIMIT
 from app.db.database import get_db
 from app.utils.field_utils import get_field_value
-from app.schemas.schemas import AnalyzeResponse
+from app.schemas.schemas import AnalyzeResponse, ConfirmationNeeded
 from app.services import (
     evidence_hints,
     self_checks,
@@ -77,7 +77,7 @@ ALLOWED_EXTENSIONS = {"pdf", "png", "jpg", "jpeg", "bmp", "tiff", "txt", "eml"}
 
 # Plain `def`: DNS, WHOIS and OCR are blocking calls, so FastAPI runs this in its
 # threadpool instead of blocking the event loop.
-@router.post("/analyze", response_model=AnalyzeResponse, status_code=status.HTTP_200_OK)
+@router.post("/analyze", response_model=Union[AnalyzeResponse, ConfirmationNeeded], status_code=status.HTTP_200_OK)
 @limiter.limit(RATE_LIMIT)
 def analyze_offer(
     request: Request,
@@ -88,6 +88,7 @@ def analyze_offer(
     cloud_ocr_consent: bool = Form(False),
     confirmed_domain: Optional[str] = Form(None),
     confirmed_registration: Optional[str] = Form(None),
+    skip_ocr_confirmation: bool = Form(False),
     db: Session = Depends(get_db)
 ):
     """
@@ -100,7 +101,7 @@ def analyze_offer(
     """
     with contextlib.contextmanager(analyze_slot)():
         return _analyze_offer_impl(request, text, file, files, link_lookups, cloud_ocr_consent,
-                                   confirmed_domain, confirmed_registration, db)
+                                   confirmed_domain, confirmed_registration, skip_ocr_confirmation, db)
 
 
 def _analyze_offer_impl(
@@ -112,6 +113,7 @@ def _analyze_offer_impl(
     cloud_ocr_consent: bool,
     confirmed_domain: Optional[str],
     confirmed_registration: Optional[str],
+    skip_ocr_confirmation: bool,
     db: Session,
 ):
     uploads = [u for u in ([file] if file is not None else []) + list(files or []) if u.filename]
@@ -150,6 +152,12 @@ def _analyze_offer_impl(
     except offer_analysis.SubmissionError as e:
         raise HTTPException(e.status_code, e.detail)
     raw_text, email_result = submission.raw_text, submission.email_result
+
+    pending = [item for item in submission.ocr_conflicts
+               if not (item["field"] == "domain" and confirmed_domain)
+               and not (item["field"] == "registration" and confirmed_registration)]
+    if pending and not skip_ocr_confirmation:
+        return ConfirmationNeeded(ocr_conflicts=pending)
 
     try:
         analysis = offer_analysis.run_checks(db, submission, online_lookups=link_lookups,
@@ -244,7 +252,4 @@ def _analyze_offer_impl(
                 for n in [name for name, _ in loaded]
                 + ([att["filename"] for att in email_result.get("attachments", [])] if email_result else [])
             )),
-        ocr_conflicts=[item for item in submission.ocr_conflicts
-                       if not (item["field"] == "domain" and confirmed_domain)
-                       and not (item["field"] == "registration" and confirmed_registration)],
     )

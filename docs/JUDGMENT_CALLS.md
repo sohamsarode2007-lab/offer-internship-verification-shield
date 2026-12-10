@@ -621,3 +621,16 @@ Status: **open** = not reviewed yet.
     an uploaded file is the person uploading it, and it is now labelled unverified. Scaling limits and the aggregate and
     poisoning limits are documented, not solved. Not run here: the Docker build, production proxy behaviour and live
     lookups.
+
+77. **OCR readings are confirmed before the checks run (open, needs your review).** When the body and footer OCR
+    passes read a website/email domain or a CIN/GSTIN differently, `/analyze` now stops after reading the document and
+    returns `status: "needs_confirmation"` with the candidate values. No check runs and nothing is stored. The page asks
+    the person to pick a candidate or type the printed value, then sends the request again with `confirmed_domain` /
+    `confirmed_registration`, or with `skip_ocr_confirmation` to leave the disputed values out. Replaces the earlier
+    flow, where the full result was shown first and the confirmation sat at the bottom of the result page. The two
+    always-visible "Company website or email domain" and "Company CIN or GSTIN" fields on the result page were removed.
+    Cost: the confirmed request reads the document again, so an upload that needs confirmation is OCR'd twice and
+    spends two Cloud Vision calls if cloud OCR is on. Uploads whose readings agree, and pasted text, are read once.
+    Only disagreement or a value seen in one pass triggers the prompt; a value both passes read the same way is not
+    asked about, even if OCR got both wrong. Not run here: Tesseract, so no real image was read; the tests replace the
+    OCR step.

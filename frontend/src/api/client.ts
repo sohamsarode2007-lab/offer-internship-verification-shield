@@ -1,4 +1,4 @@
-import type { AnalyzeResponse, DisputeRequest, DisputeResponse, InstitutionDashboard, ReportRequest, ReportResponse, WithdrawRequest, WithdrawResponse } from './types'
+import type { AnalyzeResponse, ConfirmationNeeded, DisputeRequest, DisputeResponse, InstitutionDashboard, OcrCorrections, ReportRequest, ReportResponse, WithdrawRequest, WithdrawResponse } from './types'
 
 const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
@@ -50,7 +50,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 /** One file goes as "file"; several (up to 5) go as repeated "files" fields. */
-export function analyze(text: string, file: File | File[] | null, linkLookups = false, cloudOcrConsent = false, corrections?: { domain?: string; registration?: string }) {
+export function analyze(text: string, file: File | File[] | null, linkLookups = false, cloudOcrConsent = false, corrections?: OcrCorrections) {
   const body = new FormData()
   if (text.trim()) body.set('text', text)
   if (Array.isArray(file)) file.forEach(f => body.append('files', f))
@@ -59,7 +59,8 @@ export function analyze(text: string, file: File | File[] | null, linkLookups = 
   if (cloudOcrConsent) body.set('cloud_ocr_consent', 'true')
   if (corrections?.domain?.trim()) body.set('confirmed_domain', corrections.domain.trim())
   if (corrections?.registration?.trim()) body.set('confirmed_registration', corrections.registration.trim())
-  return request<AnalyzeResponse>('/analyze', { method: 'POST', body })
+  if (corrections?.skip) body.set('skip_ocr_confirmation', 'true')
+  return request<AnalyzeResponse | ConfirmationNeeded>('/analyze', { method: 'POST', body })
 }
 
 export function submitReport(payload: ReportRequest) {
