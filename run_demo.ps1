@@ -29,6 +29,12 @@ if (-not (Test-Path $pepperFile)) {
 }
 $env:INDICATOR_PEPPER = (Get-Content $pepperFile -TotalCount 1).Trim()
 
+# --- Fictional company register (test fixture companies; idempotent) -------------
+Write-Host '[run_demo] Loading the fictional company register...'
+& $python scripts\load_mca_master.py tests\fixtures\offers\company_registry.csv --db data\demo_registry.sqlite3
+if ($LASTEXITCODE -ne 0) { throw 'Loading the fictional company register failed.' }
+$env:MCA_DB_PATH = 'data\demo_registry.sqlite3'
+
 # --- Simulated VIT Pune reports and checks (idempotent) --------------------------
 Write-Host '[run_demo] Seeding simulated VIT Pune reports...'
 & $python scripts\seed_demo_reports.py
@@ -52,4 +58,4 @@ Write-Host ''
 Write-Host "[run_demo] Demo running at $url   (press Ctrl+C to stop)"
 Write-Host "[run_demo] Placement cell page: $url/placement-cell"
 Write-Host ''
-& $python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+& $python scripts\run_demo_server.py --host 127.0.0.1 --port 8000

@@ -38,6 +38,12 @@ if not defined INDICATOR_PEPPER (
   exit /b 1
 )
 
+rem --- Fictional company register (test fixture companies; idempotent) ---------
+echo [run_demo] Loading the fictional company register...
+"%PY%" scripts\load_mca_master.py tests\fixtures\offers\company_registry.csv --db data\demo_registry.sqlite3
+if errorlevel 1 ( echo [run_demo] ERROR: loading the fictional company register failed. & exit /b 1 )
+set "MCA_DB_PATH=data\demo_registry.sqlite3"
+
 rem --- Simulated VIT Pune reports and checks (idempotent) ----------------------
 echo [run_demo] Seeding simulated VIT Pune reports...
 "%PY%" scripts\seed_demo_reports.py
@@ -61,5 +67,5 @@ echo.
 echo [run_demo] Demo running at %URL%   (press Ctrl+C to stop)
 echo [run_demo] Placement cell page: %URL%/placement-cell
 echo.
-"%PY%" -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+"%PY%" scripts\run_demo_server.py --host 127.0.0.1 --port 8000
 endlocal
