@@ -87,18 +87,35 @@ def test_sections_agree(demo_db, api_client):
 
 
 def test_simulated_checks_alone_turn_the_banner_on(api_client, monkeypatch):
-    from app.db.database import get_db
+    # Needs an empty database; the shared Postgres test database keeps other tests' rows.
+    from sqlalchemy import create_engine
+    from sqlalchemy.orm import sessionmaker
+    from sqlalchemy.pool import StaticPool
+
+    from app.db.database import Base, get_db
     from app.main import app
+    engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(bind=engine)
+
+    def _empty_db():
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, _empty_db)
     monkeypatch.setenv("DEMO_MODE", "1")
-    gen = app.dependency_overrides[get_db]()
-    db = next(gen)
+    db = session_factory()
     try:
         assert api_client.get("/placement-cell/dashboard").json()["simulated"] is False
         demo_seed.seed_vit_checks(db)                                      # chart rows only, no senders
         body = api_client.get("/placement-cell/dashboard").json()
         assert body["top_senders"] == [] and body["simulated"] is True
     finally:
-        gen.close()
+        db.close()
+        engine.dispose()
 
 
 def test_simulated_checks_hidden_outside_demo_mode(demo_db, api_client, monkeypatch):

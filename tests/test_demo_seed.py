@@ -114,7 +114,10 @@ def test_seeding_stores_no_raw_values(seeded):
     for sender in demo_seed.load_senders():
         if sender["indicator_type"] != "domain":                          # a sender domain is shown in full by design
             assert sender["value"] not in stored
-    dispute = seeded.query(CommunityDispute).one()
+    disputed = [s for s in demo_seed.load_senders() if s["disputed"]]
+    assert len(disputed) == 1
+    digest = cr._digest(disputed[0]["indicator_type"], disputed[0]["value"], PEPPER)
+    dispute = seeded.query(CommunityDispute).filter_by(digest=digest).one()  # the database may hold other tests' disputes
     assert dispute.reason == "our_business_detail" and dispute.domain_verified is False
 
 
