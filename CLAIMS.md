@@ -164,21 +164,22 @@ been verified in this workspace.
   Pasted text, PDFs, and images still check only the domain claimed in the content.
 - **Community indicator network is implemented.** `/analyze` offers a signed
   24-hour token and a masked, deselectable list of scammer-role indicators.
-  Reports require version-4 consent; identifiers are stored as peppered,
+  Reports require version-5 consent; identifiers are stored as peppered,
   key-versioned HMAC digests and template signatures are computed after
   redacting names, identifiers, amounts and dates. Indicator thresholds are 3+
   (+25) and 10+ (+40); template similarity >=0.8 adds +25. Correlated evidence
   is the highest indicator bucket plus template evidence, capped at +40 total;
   several identifiers do not stack. Community evidence alone cannot produce
   high risk: if it alone crosses 60, the score is capped at manual review with
-  an explicit factor. Details disclose buckets only (“3+ separate reports”, never “people”; reports are not verified unique people). Reports for one indicator count, and appear on the public trends page, only if they were made on at least two different days. Withdrawals delete a
+  an explicit factor. From 3 reports on, the community check's details give the exact count with the masked indicator (“This UPI ID (careerd•••@ybl) has been flagged in 6 reports from VIT Pune students.”; “reports”, never “students” as a headcount, because reports are not verified unique people), and the result page shows them directly under the check with a warning sign; a disputed indicator adds “The company has disputed this, under review.” The “Why” row keeps the 3+/10+ buckets. Reports for one indicator count, and appear on the VIT Pune placement cell page, only if they were made on at least two different days. Withdrawals delete a
   report's contributions. Reports are not
   independently verified and do not count as external verification. Disputed
   indicators keep scoring during review; only a same-domain email-verified
   domain dispute is temporarily suppressed. Unresolved disputes lapse after 90 days. Inactive indicators expire after
   24 months. Digests/signatures are pseudonymised, not anonymous; legal review
   under the DPDP Act, 2023 and its Rules is required, including third-party
-  sender data. Rows flagged `is_demo` from older builds never count.
+  sender data. Rows flagged `is_demo` (simulated demo reports) count only when `DEMO_MODE=1`, and then every
+  sentence that relies on them ends with “(simulated demo data)”.
 - Employer confirmation message: a fixed-wording message the person can copy and send to contact details they find
   themselves. The only offer-derived value is the company name (already shown on the result, never stored). It never
   claims a verified contact, is not sent by the tool, and is not offered when a payment demand was found.
@@ -196,11 +197,20 @@ been verified in this workspace.
 - **OCR was verified in CI** by successful run `43403402979` on 2026-11-13 UTC (commit `51c6c2357ddf93566249e2287913d36a9b674263`). The log shows Tesseract and Poppler installed and the suite finished `143 passed` with no skipped tests or pytest warnings. This includes degraded-image robustness cases for the three demo PDFs across clean, 3° rotation, blur, and JPEG quality 30 variants. No band flips occurred; therefore there is no flip-causing extracted text to report. Passing cases do not print their OCR text. This verifies the CI environment, not the previously blocked local Windows Tesseract install.
 - `RATE_LIMIT` controls requests per IP. The default is `10/minute`.
 
-## Public scam-trends page
+## VIT Pune placement cell page
 
-- **The page is public and aggregate-only.** It is open to anyone who can reach the
-  site; there is no login, no per-college or per-user view, and one internal
-  aggregate record ("Public") is created automatically.
+- **The project is a simulation scoped to VIT Pune.** There is one institution
+  record ("VIT Pune", created automatically; an older single record is renamed in
+  place), no college codes and no institution API keys. The page is at
+  `/placement-cell` (`/dashboard` redirects there) and is open to anyone who can
+  reach the site; there is no staff login and no per-user view.
+- **Simulated data is labelled.** With `DEMO_MODE=1` the demo seeder adds 53
+  simulated reports for 10 fictional senders and 500 simulated checks; none is a
+  real student report. Without `DEMO_MODE=1` they are invisible everywhere. When
+  any simulated row is shown, the dashboard API returns `"simulated": true`, the
+  page shows a "Demo data: ... not real student reports." banner, each simulated
+  sender has a "Simulated" tag (CSV: `simulated demo data`), and result warnings
+  end with "(simulated demo data)".
 - **Every check is counted anonymously.** Each successful
   `/analyze` call records exactly one aggregate row: UTC ISO week, risk band and
   rule-based scam category. The row holds no offer text, identifiers, file name,
@@ -211,18 +221,18 @@ been verified in this workspace.
   Checks are not deduplicated by person, so counts
   are checks, not verified unique people. The senders table comes from consented
   community reports.
-- `GET /trends/dashboard` returns week-by-band and week-by-category
+- `GET /placement-cell/dashboard` (alias `/trends/dashboard`) returns week-by-band and week-by-category
   counts for 12 ISO weeks and replaces cells below five with `"<5"`, a
   `category_summary` (per category: 12-week total, last 4 weeks, previous 8
   weeks, trend word by a ±25% weekly-rate rule; `<5` applied to each count; no
-  trend word when the total is below five), `GET /trends/weekly.csv`
+  trend word when the total is below five), `GET /placement-cell/weekly.csv`
   with the full weekly data under the same rule, plus
-  `top_senders`: masked indicators reported in 3+ consented (consent v4)
-  reports, with type, count, first/last week, most common category and dispute
-  status. `GET /trends/senders.csv` exports that list. Only masked
+  `top_senders`: masked indicators reported in 3+ consented (consent v5)
+  reports, with type, count, first/last week, most common category, dispute
+  status and whether it is simulated. `GET /placement-cell/senders.csv` exports that list. Only masked
   display forms are stored for consented reports (never raw emails, phones, UPI
   IDs or account numbers); a non-free-mail sender domain is shown in full.
-  Consent v4 tells people the public scam-trends page shows these masked details. Both
+  Consent v5 tells people the VIT Pune placement cell page shows these masked details. The
   endpoints are limited to 30 requests/minute. Categories derive from payment-demand, domain,
   sender-authentication and scheme-text rules; the README documents their
   priority and mapping.

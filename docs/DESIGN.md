@@ -30,7 +30,7 @@ Steel on obsidian and basalt measures 6.23:1 and 5.76:1 respectively, above WCAG
 Desktop:
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ Offer shield                    How it works   Scam trends │
+│ Offer shield                    How it works   Placement cell │
 ├──────────────────────────────────────────────────────────────────────────┤
 │                                                                          │
 │ Check an offer before you pay anything.                                  │
@@ -84,6 +84,9 @@ Desktop:
 │ [Report to police]           │                                           │
 └──────────────────────────────┴───────────────────────────────────────────┘
 ```
+When "Reports from other job seekers" fails, its details are shown directly under the row, not behind "Details",
+with a ⚠ sign: "This UPI ID (careerd•••@ybl) has been flagged in 6 reports from VIT Pune students." Screenshots:
+`docs/screenshots/vit-result-upi-warning-{desktop,mobile}.png`.
 Mobile: verdict plate first, then Why, ledger rows with details below their row, next steps, report controls, and complaint summary. Each section spans the content width; there is no card grid. Result uses `aria-live`; rows enter sequentially after the verdict unless reduced motion is enabled.
 
 ### Report scam modal
@@ -98,21 +101,27 @@ Desktop/mobile share the focused single-column form: heading, one code input, wi
 
 Desktop: restrained form with indicator type, value, contact email, reason, and a conditional same-domain verification note for domain disputes; submit and response below. Mobile: same order, one column. Response copy reflects whether a verification link was actually sent and whether scoring continues.
 
-### Scam-trends page (`/dashboard`)
+### VIT Pune placement cell page (`/placement-cell`; `/dashboard` redirects here)
 
 Desktop:
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ Scam trends                                                 │
-│ Loads automatically (public; aggregate data only)                  │
-│ Counts aren't deduplicated by student.                                    │
+│ ┃ Demo data: the reports on this page are simulated for the VIT Pune     │
+│ ┃ pilot. They are not real student reports.   (only when simulated rows) │
+│ VIT Pune placement cell                                                  │
+│ Counts are checks and reports, not verified unique students.             │
+│ Senders targeting VIT Pune students              [Export warning list]   │
+│ Sender                  Type     Reports                     Seen  Status│
+│ careerd•••@ybl [Simulated] UPI ID 6 Flagged in 6 reports from VIT Pune … │
 │ Results by week                                                          │
 │ [Monochrome hand-written SVG chart, 12 weeks, accessible legend]          │
-│ Scam categories by week                                                  │
-│ [Semantic table: category × week; suppressed values show <5 with tooltip]│
+│ Scam categories                                   [Export weekly data]   │
+│ [Semantic table: category totals and trend; suppressed values show <5]   │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
-Mobile: inputs stack; chart preserves a 12-week horizontal viewport with text summary and legend; category table scrolls horizontally inside a labelled region without shrinking text.
+Mobile: the banner and title stack; the senders table keeps a 680px minimum width and scrolls horizontally inside
+its region; the chart preserves a 12-week horizontal viewport with legend; category table scrolls horizontally
+without shrinking text. Screenshots: `docs/screenshots/vit-placement-cell-{desktop,mobile}.png`.
 
 ### What this checks (`/how-it-works`)
 
@@ -242,12 +251,15 @@ Mobile:
 └──────────────────────────────┘
 ```
 
-### Scam-trends page (`/dashboard`) mobile wireframe
+### VIT Pune placement cell page (`/placement-cell`) mobile wireframe
 
 ```text
 ┌──────────────────────────────┐
-│ Scam trends      │
-│ Loads automatically          │
+│ ┃ Demo data banner (if any)  │
+│ VIT Pune placement cell      │
+│ Senders targeting VIT Pune   │
+│ [Export warning list]        │
+│ [Senders table scrolls →    ]│
 │ Counts aren't deduplicated   │
 │ Results by week              │
 │ Legend                       │

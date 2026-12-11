@@ -90,22 +90,25 @@ scammer-role details: payment destinations in a payment demand, phones in HR
 contact lines, and the sender address/domain (From header for `.eml`, contact
 line otherwise). Candidate To/Cc/Dear details are excluded. Review the masked
 list and send only selected IDs to `POST /report`; no report is saved until the
-student supplies `consent: true` and `consent_version: 4` (versions 1 to 3 are
-rejected).
+student supplies `consent: true` and `consent_version: 5` (versions 1 to 4 are
+rejected; reports given under version 4 no longer count or appear).
 
 The checkbox wording is: “Share these details to warn other job seekers: the
 payment and contact details you selected above, and a scrambled fingerprint of
 the letter's wording with names and numbers removed. We don't store the letter,
 your name or your contact details. You can withdraw this report later with the
-code we give you. The public scam-trends page will show these details in masked form
-so it can warn other job seekers.” The response gives a one-time withdrawal code for
+code we give you. The VIT Pune placement cell page will show these details in masked
+form so it can warn other students.” The response gives a one-time withdrawal code for
 `POST /report/withdraw`. Report tokens expire after 24 hours. Indicators use
 peppered HMAC digests; template matching uses a 128-value MinHash after masking
 names and identifiers, amounts, and dates. The service does not store offer
 text. Counts affect scoring at 3 reports (+25) and 10 reports (+40); similar
 reported templates add +25. These are warning signals, never external
-verification, and are not independently verified claims. Details disclose
-only “3+ separate reports” or “10+ separate reports”. Reports must span at least
+verification, and are not independently verified claims. From 3 reports on, the
+result shows the exact count with the masked indicator, directly under the check:
+“This UPI ID (careerd•••@ybl) has been flagged in 6 reports from VIT Pune students.”
+A disputed indicator adds “The company has disputed this, under review.” The
+“Why” row keeps the buckets (“3+”, “10+”). Reports must span at least
 two different days before they count or appear publicly (one burst never does; this is
 not proof of independence). `/indicators/stats` returns aggregate counts and suppresses
 cells below 5.
@@ -125,19 +128,21 @@ from deployment secret storage; do not commit it. `INDICATOR_KEY_VERSION`
 versions digests during rotation, and `INDICATOR_PEPPER_PREVIOUS` temporarily
 keeps older digests matchable until they expire.
 
-## Public scam-trends page
+## VIT Pune placement cell page
 
-The page at `/dashboard` (API under `/trends/`) shows aggregate, anonymous trends
-for everyone using the site. Every successful `/analyze` call records one anonymous
+The project is a simulation scoped to one institution, VIT Pune. There are no
+college codes or institution API keys. The page at `/placement-cell` (the old
+`/dashboard` address redirects there; API under `/placement-cell/`, with the old
+`/trends/` paths kept as aliases) is titled "VIT Pune placement cell" and is
+open to anyone who can reach the site. Every successful `/analyze` call records one anonymous
 trend row: ISO week (`YYYY-Www`), risk band and one scam category. No text,
 identifiers, file name, company name or IP address is stored with it, and it is not
 linked to the analysis or to any report. Rows are deleted 24 months after their
 week. Checks are not deduplicated, so counts are checks, not unique people. See
-[the privacy design](docs/PRIVACY_DESIGN.md). The page is open and shows only
-aggregate data; there is no login and no per-college view.
+[the privacy design](docs/PRIVACY_DESIGN.md). There is no staff login.
 
 ```powershell
-Invoke-RestMethod -Uri http://localhost:8000/trends/dashboard
+Invoke-RestMethod -Uri http://localhost:8000/placement-cell/dashboard
 ```
 
 The response contains week-by-band and week-by-category counts for 12 weeks
@@ -146,15 +151,28 @@ weeks, previous 8 weeks and a trend word (`Rising`/`Falling`/`Steady`,
 comparing the weekly rate of the last 4 weeks with the 8 before them; ±25%),
 sorted by total. Every count below five is returned as `"<5"`; a category whose
 12-week total is below five gets no trend word and sorts after the others.
-`GET /trends/weekly.csv` exports the full weekly data (week × band and
+`GET /placement-cell/weekly.csv` exports the full weekly data (week × band and
 week × category) with the same `<5` rule. It also contains `top_senders`:
 masked indicators (type, report count, first and last week, most common
-category, dispute status) reported in **3 or more** consented reports, sorted by
-count; senders with fewer reports never appear. `GET /trends/senders.csv`
-exports the same list as the "warning list". Only masked forms are stored and
-shown; a non-free-mail sender domain is shown in full. See
-[the privacy design](docs/PRIVACY_DESIGN.md). Both endpoints are limited to 30
+category, dispute status, simulated or not) reported in **3 or more** consented
+reports, sorted by count; senders with fewer reports never appear. The page
+lists them under "Senders targeting VIT Pune students", each with "Flagged in N
+reports from VIT Pune students". `GET /placement-cell/senders.csv` exports the
+same list ("Export warning list"). Only masked forms are stored and shown; a
+non-free-mail sender domain is shown in full. See
+[the privacy design](docs/PRIVACY_DESIGN.md). The endpoints are limited to 30
 requests per minute.
+
+### Simulated demo data
+
+With `DEMO_MODE=1`, `run_demo.bat` / `run_demo.ps1` seed 53 simulated reports
+for 10 fictional senders and 500 simulated checks (see
+[fixtures/demo/README.md](fixtures/demo/README.md)). They are flagged demo and
+are invisible without `DEMO_MODE=1`. When they are shown, the dashboard API
+returns `"simulated": true`, the page shows "Demo data: the reports on this page
+are simulated for the VIT Pune pilot. They are not real student reports.", each
+simulated sender is tagged "Simulated", and a result warning ends with
+"(simulated demo data)". No real student report is included.
 Category rules use the existing check results and follow this priority:
 
 - `security_deposit`: a payment demand mentions a deposit.

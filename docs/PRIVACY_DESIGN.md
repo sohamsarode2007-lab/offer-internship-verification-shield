@@ -40,7 +40,7 @@ reports. It stores no offer text, names, student identity, raw indicator
 values, or IP addresses. The only contact email stored is the contact address
 on a dispute, retained until 12 months after that dispute is resolved.
 
-### Per-indicator data for the public scam-trends page (consented reports only)
+### Per-indicator data for the VIT Pune placement cell page (consented reports only)
 
 For each indicator the student selects in a **consented** report, store exactly:
 
@@ -59,8 +59,8 @@ a student consents to a report. Withdrawing a report deletes its indicators.
 
 ### Anonymous trend counts (every check)
 
-**Purpose:** anonymous weekly trend counts for the public scam-trends page
-(the 12-week results chart and the category summary).
+**Purpose:** anonymous weekly trend counts for the VIT Pune placement cell page
+(`/placement-cell`; the 12-week results chart and the category summary).
 
 Every successful `/analyze` call records exactly **one** aggregate row with
 three fields only:
@@ -78,17 +78,41 @@ text, which are then discarded as before. Because the row is unlinked, a
 report withdrawal does not remove it. Checks made with `DEMO_MODE=1` are
 flagged demo and count only in demo mode.
 
-**Disclosure:** the scam-trends page and its CSV export show these counts
+**Disclosure:** the placement cell page and its CSV export show these counts
 only as aggregates, and every count below five is shown as `<5`.
 **Retention:** rows older than 24 months (by ISO week) are deleted by the
 same hourly retention worker.
 
-The public scam-trends page lists a sender only after **3 or more**
-distinct consented reports of the same indicator, showing its masked form,
-type, report count, first and last week, most common category and dispute
-status. Senders with fewer reports never appear. The CSV export contains the
-same fields only. Only reports given under consent version 4 (which says the
-public scam-trends page shows them) are shown there.
+The placement cell page lists a sender only after **3 or more**
+distinct consented reports of the same indicator, made on at least two
+different days, showing its masked form, type, exact report count (“Flagged in
+6 reports from VIT Pune students”), first and last week, most common category
+and dispute status. Senders with fewer reports never appear. The CSV export
+contains the same fields plus a `simulated` column. Only reports given under
+consent version 5 (which names the VIT Pune placement cell page) are shown there.
+
+### Simulated demo data (VIT Pune pilot)
+
+The project is a simulation scoped to one institution, VIT Pune. With
+`DEMO_MODE=1`, `scripts/seed_demo_reports.py` writes 53 simulated reports for 10
+fictional senders (`fixtures/demo/simulated_senders.csv`) and 500 simulated
+checks. They are stored exactly like consented reports (digest, masked form,
+week, category, current consent version) and flagged `is_demo`; their trend
+rows are flagged `is_demo` and `is_simulated`. No real student made them.
+
+- Without `DEMO_MODE=1`, simulated rows are invisible everywhere: matching,
+  the placement cell page, both CSV exports and `/indicators/stats`.
+- With `DEMO_MODE=1`, real and simulated reports both count. Whenever a
+  simulated row is shown, it is labelled: the page shows the banner “Demo data:
+  the reports on this page are simulated for the VIT Pune pilot. They are not
+  real student reports.”, each simulated sender carries a “Simulated” tag (CSV:
+  `simulated demo data`), and a warning on a result ends with “(simulated demo
+  data)”. Tests assert these labels.
+- Some seeded values sit in real namespaces (`gmail.com`, `@ybl`, `@okaxis`,
+  `@paytm`). The local parts are made up, but they could belong to a real
+  person; they are only ever shown masked and labelled simulated.
+- `DEMO_MODE=1` is allowed with `ENVIRONMENT=production` so the VIT Pune demo
+  can be deployed. A deployment that sets it shows simulated data to everyone.
 
 If `INDICATOR_PEPPER` is unset, report creation and matching are disabled; do
 not fall back to a checked-in or default secret. Rotation assigns a new
@@ -172,11 +196,17 @@ party outside India; its retention and region terms were not found, so queries a
   “Reported by other job seekers; not enough independent evidence to call this high
   risk.” Neither community signal satisfies the external-verification low-risk
   guard. These limits address the [poisoning threat](#poisoning-a-legitimate-companys-identifiers).
-- Details use buckets only: “reported in 3+ separate reports” or “reported in 10+
-  separate reports”; never disclose exact counts or other reports' contents. `/indicators/stats`
+- Once an indicator has 3 or more counted reports, the community check's details
+  state the exact count with the masked indicator: “This UPI ID (careerd•••@ybl) has
+  been flagged in 6 reports from VIT Pune students.” (“reports”, never “students” as
+  a headcount). A disputed indicator adds “The company has disputed this, under
+  review.” Below 3 reports nothing about the count is shown. The “Why” row and
+  the complaint summary still use buckets (“3+”, “10+”). Raw indicators are never
+  shown or logged, and no other report's contents are disclosed. `/indicators/stats`
   is aggregate-only and suppresses cells below 5.
-- Synthetic demo reports are marked `is_demo` and participate only when
-  `DEMO_MODE=1`; they never inflate production counts.
+- Simulated demo reports are marked `is_demo` and participate only when
+  `DEMO_MODE=1`; they never inflate counts without it (see
+  [Simulated demo data](#simulated-demo-data-vit-pune-pilot)).
 
 ## Disputes and retention
 
@@ -217,13 +247,13 @@ independent evidence that the offer is fraudulent.
 | Attacker goal | Method | Mitigation | Residual risk |
 | --- | --- | --- | --- |
 | Poison a legitimate company's identifiers | Submit repeated false reports for a company's payment/contact identifiers | Only analyzer-extracted scammer-role values can be selected; student previews and can deselect; one-use tokens; per-IP limits; score thresholds; disputes; domain suppression only after same-domain email verification | Distinct tokens do not prove distinct people (reports for one indicator must also span two different days before they count or show publicly, which stops a single burst but not a patient attacker); distributed attackers can still poison. A verified domain dispute can temporarily hide a true warning pending review. |
-| Enumerate whether a specific UPI ID was reported | Probe analyses and observe score/details | Secret peppered HMACs; never expose hashes or exact counts; bucketed details; suppress aggregate stats cells below 5; rate limits | Adaptive probes can reveal threshold crossings. Compromised pepper enables guessed-value checks against database digests. |
+| Enumerate whether a specific UPI ID was reported | Probe analyses and observe score/details | Secret peppered HMACs; never expose hashes; counts shown only from 3 reports on; suppress aggregate stats cells below 5; rate limits | Anyone holding a letter that names a reported indicator sees its exact report count once it reaches 3, and adaptive probes can reveal threshold crossings. Compromised pepper enables guessed-value checks against database digests. |
 | Replay a report token | Re-submit token or withdrawal code | Signed 24-hour report tokens; atomic single use; replay-state purge after 48 hours; withdrawal code verifier is single-use | Theft before consumption can submit/withdraw once; short expiry and TLS reduce but do not eliminate theft risk. |
 | Leak or rotate the pepper unsafely | Access configuration/database or discard an active key version | Deployment secret storage, no logging/committing; per-digest key version; old key retained only until associated digests expire | Database plus pepper permits guessing low-entropy identifiers. Key rotation requires retaining old keys and complicates operations. |
 | Infer wording from template signatures | Obtain signatures and compare against known letters | Redact names, emails, phone, VPA, accounts, amounts and dates before MinHash; store only 128 values; access controls and expiry | Signature linkage and similarity inference remain possible; it is pseudonymous, not anonymous. |
 | Abuse disputes to suppress scam reports | File false company disputes | Disputed indicators keep scoring; only a domain verified through a same-domain one-time link is temporarily suppressed; rate limits and review | Validly controlled domains can still suppress their domain temporarily while review is pending. |
 | Harvest a candidate's own details | Place candidate email/phone in a letter and induce reporting | Role-based extraction excludes To/Cc/Dear lines and candidate details; only eligible masked values are selectable; tests enforce exclusions | Ambiguous or deliberately misleading prose may still confuse extraction, so student review and deselection remain necessary. |
-| Read the reported-senders list | Open the public scam-trends page or its CSV export | Masked forms only; a sender appears only at 3+ consented v4 reports; disputes shown; CSV cells starting with `=`, `+`, `-` or `@` are prefixed to prevent spreadsheet formula injection | **There is no staff login yet** (single-college simulation; login is future scope), so anyone who can reach the site can read the masked list. Full sender domains are visible by design. |
+| Read the reported-senders list | Open the VIT Pune placement cell page or its CSV export | Masked forms only; a sender appears only at 3+ consented v5 reports; disputes shown; CSV cells starting with `=`, `+`, `-` or `@` are prefixed to prevent spreadsheet formula injection | **There is no staff login yet** (single-college simulation; login is future scope), so anyone who can reach the site can read the masked list. Full sender domains are visible by design. |
 
 ## Honest limits and legal review
 

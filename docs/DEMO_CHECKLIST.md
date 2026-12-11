@@ -12,5 +12,19 @@
 - [ ] Review the LLPIN snapshot wording and ODC-BY attribution when a local snapshot is configured.
 - [ ] Review that 1930 and cybercrime.gov.in appear once on a high-risk result.
 - [ ] Check the result page at desktop width and 390 px width.
+
+VIT Pune placement cell (simulated data; see `fixtures/demo/README.md`):
+
+- [ ] Start the demo with `run_demo.bat` or `run_demo.ps1` (sets `DEMO_MODE=1` and seeds the simulated reports).
+- [ ] Paste `fixtures/demo/scam_shared_upi_corvane.txt`; confirm High risk and, directly under "Reports from other
+      job seekers", "This UPI ID (careerd•••@ybl) has been flagged in 6 reports from VIT Pune students (simulated
+      demo data)."
+- [ ] Paste `fixtures/demo/scam_gmail_placement_desk.txt`; confirm the email warning with 12 reports.
+- [ ] Open **Placement cell**; confirm the "Demo data: ... not real student reports." banner, the "Simulated" tags,
+      the disputed sender, and that the 2-report sender (at `talentbridge-jobs.example`) is absent.
+- [ ] Click **Export warning list**; confirm the CSV has masked values only and says `simulated demo data`.
+- [ ] Tell the audience the reports are simulated and every company and address is fictional.
+- [ ] Without `DEMO_MODE=1` (`scripts/run_local.ps1`), confirm the placement cell page shows no simulated senders and
+      no banner.
 - [ ] Verify that no offer text, filenames, candidate details, or email headers appear in saved records or logs.
 - [ ] Stop the frontend and backend processes after the demo.

@@ -634,3 +634,30 @@ Status: **open** = not reviewed yet.
     Only disagreement or a value seen in one pass triggers the prompt; a value both passes read the same way is not
     asked about, even if OCR got both wrong. Not run here: Tesseract, so no real image was read; the tests replace the
     OCR step.
+
+78. **VIT Pune placement cell restored with simulated data (open, needs your review).** Branch
+    `confirm-ocr-before-check`. Each point below is a choice you may want to change:
+    - **Exact counts are disclosed.** From 3 reports on, the community check says "This UPI ID (careerd•••@ybl) has
+      been flagged in 6 reports from VIT Pune students." The privacy design previously said details use buckets only
+      and never disclose exact counts. Anyone holding a letter that names a reported indicator now learns its exact
+      count. Scoring and the "Why" row still use the 3+/10+ buckets.
+    - **`DEMO_MODE=1` is allowed in production.** The startup check that refused it was removed so the VIT Pune demo
+      can be deployed. A production deployment with it set shows simulated reports to every visitor (always labelled).
+    - **Consent version 5 drops version-4 reports.** Matching and the page count only the current consent version, so
+      every real report given under version 4 stops counting. Reverse by accepting 4 alongside 5 in `lookup_community`,
+      `top_senders` and the weekly counts.
+    - **Seeded values in real namespaces.** `placement.desk.vit@gmail.com`, `careerdesk.fees@ybl`,
+      `laptopkit.dispatch@okaxis` and `jobverify.payments@paytm` are made up, but those addresses could belong to real
+      people. They are shown only masked and labelled "(simulated demo data)". Not checked against any real directory.
+    - **The masked UPI form differs from the task text.** The task's example was `care••••@ybl`; the existing
+      `masked()` gives `careerd•••@ybl` (first 7 characters). `masked()` was kept unchanged.
+    - **"Why" row and complaint summary keep buckets** ("Reported in 3+ separate reports"); only the check details
+      give the exact count.
+    - **`/demo/*.txt` sample letters ship in every frontend build** (from `frontend/public/demo/`) and the backend
+      serves them at `/demo/` when `frontend/dist/demo` exists, with or without `DEMO_MODE`.
+    - **No synthetic registry or demo DNS fixtures.** `run_demo` no longer loads the synthetic company master or
+      `DEMO_FIXTURE_DOMAINS` (that code is not in the app); `.example` domains fail the live DNS check, so the
+      legitimate sample letters do not score as likely legitimate in the demo.
+    - **No PDF for the gmail placement-desk letter**; `scripts/make_demo_pdfs.py` was not restored.
+    - **On phones the senders table keeps a 680px minimum width** and scrolls sideways instead of wrapping each column.
+    - **`/trends/*` kept as aliases** of `/placement-cell/*`, hidden from the OpenAPI schema.
