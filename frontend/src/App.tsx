@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { analyze, loadConfig, loadDashboard, loadSources, SENDERS_CSV_URL, submitDispute, submitReport, verifyDispute, WEEKLY_CSV_URL, withdrawReport } from './api/client'
 import { buildInvestigationReport } from './investigationReport'
 import { CONSENT_TEXT, CONSENT_VERSION, LINK_CONSENT_TEXT, WEB_CONSENT_TEXT, CLOUD_OCR_CONSENT_TEXT } from './consent'
@@ -7,6 +7,8 @@ import styles from './App.module.css'
 import { RiskDial } from './RiskDial'
 import { takeSharedText } from './share'
 import { downloadSummaryCard } from './summaryCard'
+import { DemoPicker } from './DemoPicker'
+import { DEMO_ENABLED, demoLetterText } from './demoLetters'
 
 const labelByCheck: Record<string, string> = {
   sender_authentication: 'Who sent it', domain_verification: 'Email domain',
@@ -36,18 +38,26 @@ type Submitted = { text: string; file: File | File[] | null; cloudOcrAvailable?:
 
 type SubmitInput = (input: Submitted, corrections?: OcrCorrections) => Promise<void>
 
-function Home({ onSubmit, initial }: { onSubmit: SubmitInput; initial?: Submitted }) {
+type HomeProps = {
+  onSubmit: SubmitInput; initial?: Submitted
+  /** Run the check on `initial` as soon as the config has loaded (a demo-letter click). */
+  autoRun?: boolean; onAutoRun?: () => void; onDemoPick?: (stem: string) => void
+}
+
+function Home({ onSubmit, initial, autoRun = false, onAutoRun, onDemoPick }: HomeProps) {
   const [text, setText] = useState(initial?.text ?? '')
   const [files, setFiles] = useState<File[]>(() => initial?.file ? (Array.isArray(initial.file) ? initial.file : [initial.file]) : [])
   const file: File | File[] | null = files.length === 0 ? null : files.length === 1 ? files[0] : files
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState(autoRun)
+  const [configReady, setConfigReady] = useState(false)
+  const autoRunStarted = useRef(false)
   const [error, setError] = useState('')
   const [linkOffer, setLinkOffer] = useState(false)
   const [linkConsent, setLinkConsent] = useState(true)
   const [cloudOcrConsent, setCloudOcrConsent] = useState(true)
   const [cloudOcrAvailable, setCloudOcrAvailable] = useState(false)
   const [offers, setOffers] = useState({ links: false, web: false })
-  useEffect(() => { let live = true; loadConfig().then(c => { if (live) { setLinkOffer(c.link_lookups || c.web_lookup); setOffers({ links: c.link_lookups, web: c.web_lookup }); setCloudOcrAvailable(c.cloud_vision_ocr) } }); return () => { live = false } }, [])
+  useEffect(() => { let live = true; loadConfig().then(c => { if (live) { setLinkOffer(c.link_lookups || c.web_lookup); setOffers({ links: c.link_lookups, web: c.web_lookup }); setCloudOcrAvailable(c.cloud_vision_ocr); setConfigReady(true) } }); return () => { live = false } }, [])
   const fileInputId = useId()
   const textRef = useRef<HTMLTextAreaElement>(null)
   const [payMode, setPayMode] = useState(false)
@@ -59,15 +69,22 @@ function Home({ onSubmit, initial }: { onSubmit: SubmitInput; initial?: Submitte
     return () => { live = false }
   }, [])
   const [pickNote, setPickNote] = useState('')
-  async function run(event: FormEvent) {
-    event.preventDefault(); setError('')
-    if (!text.trim() && !file) { setError('Paste offer text or choose a file to check.'); return }
+  async function check() {
+    setError('')
+    if (!text.trim() && !file) { setError('Paste offer text or choose a file to check.'); setBusy(false); return }
     setBusy(true)
     const hasScannableUpload = files.some(f => /\.(pdf|png|jpe?g|bmp|tiff)$/i.test(f.name))
     try { await onSubmit({ text, file, cloudOcrAvailable, cloudOcrConsent: cloudOcrAvailable && hasScannableUpload && cloudOcrConsent, onlineLookupsAvailable: linkOffer, onlineLookupsEnabled: linkOffer && linkConsent }); window.scrollTo({ top: 0, behavior: 'instant' }) }
     catch (err) { setError(err instanceof Error ? err.message : 'The request failed. Try again.') }
     finally { setBusy(false) }
   }
+  function run(event: FormEvent) { event.preventDefault(); void check() }
+  useEffect(() => {
+    if (!autoRun || !configReady || autoRunStarted.current) return
+    autoRunStarted.current = true
+    onAutoRun?.()
+    void check()
+  }, [autoRun, configReady])
   return <section className={styles.home}>
     <div className={styles.homeIntro}><h1>Check an offer before you pay anything.</h1><p>We check payment requests, sender details and available company records.</p></div>
     <div className={styles.payNotice}><p><strong>About to pay someone?</strong> Genuine employers don't charge for the job itself, so a fee, deposit, kit charge or UPI request to get an offer is a warning sign.</p><button type="button" className={styles.secondaryButton} onClick={() => { setPayMode(true); textRef.current?.focus() }}>Check a payment request first</button></div>
@@ -79,6 +96,7 @@ function Home({ onSubmit, initial }: { onSubmit: SubmitInput; initial?: Submitte
           {pickNote && <p className={styles.help} role="status">{pickNote}</p>}{files.length > 0 && <p className={styles.selectedFile}>Selected: {files.map(f => f.name).join(', ')}</p>}
         </div>
       </div>
+      {DEMO_ENABLED && onDemoPick && <DemoPicker onPick={onDemoPick} disabled={busy}/>}
       {linkOffer && <label className={styles.consent}><input type="checkbox" checked={linkConsent} onChange={e => setLinkConsent(e.target.checked)} disabled={busy}/><span>{[offers.links && LINK_CONSENT_TEXT, offers.web && WEB_CONSENT_TEXT].filter(Boolean).join(' ')}</span></label>}
       {cloudOcrAvailable && files.some(f => /\.(pdf|png|jpe?g|bmp|tiff)$/i.test(f.name)) && <label className={styles.consent}><input type="checkbox" checked={cloudOcrConsent} onChange={e => setCloudOcrConsent(e.target.checked)} disabled={busy}/><span>{CLOUD_OCR_CONSENT_TEXT}</span></label>}
       <div className={styles.submitLine}><button type="submit" disabled={busy} aria-busy={busy}>{busy ? <>Checking<span className={styles.checkingDots} aria-hidden="true">•••</span></> : 'Check offer'}</button><p>We don’t store your offer or your personal details. Only the result and one anonymous count (week, result and scam category) are kept.</p></div>
@@ -277,7 +295,7 @@ function EmployerMessage({ message }: { message: NonNullable<AnalyzeResponse['em
 
 const COPIED_LABEL_MS = 2000
 
-function Result({ result, input, onSubmit, onClear }: { result: AnalyzeResponse; input: Submitted; onSubmit: SubmitInput; onClear: () => void }) {
+function Result({ result, input, onSubmit, onClear, onDemoPick }: { result: AnalyzeResponse; input: Submitted; onSubmit: SubmitInput; onClear: () => void; onDemoPick?: (stem: string) => void }) {
   const [reportOpen, setReportOpen] = useState(false)
   const [copiedSummary, setCopiedSummary] = useState(false)
   const [summaryDownloadError, setSummaryDownloadError] = useState('')
@@ -301,7 +319,7 @@ function Result({ result, input, onSubmit, onClear }: { result: AnalyzeResponse;
     try { await downloadSummaryCard(result) }
     catch { setSummaryDownloadError('Could not create the image. Try downloading the full report instead.') }
   }
-  return <section className={styles.result} aria-live="polite">
+  return <>{DEMO_ENABLED && onDemoPick && <DemoPicker onPick={onDemoPick} disabled={reportOpen}/>}<section className={styles.result} aria-live="polite">
     <div className={styles.resultSide}>{band && verdict && <div className={`${styles.verdict} ${bandClass(band)}`}><h1>{verdict.title}</h1>{verdict.subline && <p className={styles.verdictSubline}>{verdict.subline}</p>}<p className={styles.score}><span>{Number.isInteger(result.overall_risk_score) ? result.overall_risk_score : result.overall_risk_score.toFixed(1)}</span> / 100</p><RiskDial score={result.overall_risk_score} band={band}/><p className={styles.completeness}>{result.completeness_percentage}% information completeness</p></div>}
       {result.company_name?.trim() && <p className={styles.checkedCompany}>Checked: {result.company_name.trim()}</p>}
       {result.next_steps?.length > 0 && <section className={styles.guidance}><h2>What to do next</h2><ul>{result.next_steps.map((step, i) => <li key={i}>{step}</li>)}</ul></section>}
@@ -311,7 +329,7 @@ function Result({ result, input, onSubmit, onClear }: { result: AnalyzeResponse;
     </div>
     <div className={styles.evidenceSide}><SafetyActions actions={result.safety_actions ?? []}/><WhyList result={result}/><EvidenceLedger checks={result.checks ?? []} meta={result.evidence_meta ?? []} checklist={result.evidence_checklist ?? []}/><SelfChecks checks={result.self_checks ?? []}/>{result.employer_message && <EmployerMessage message={result.employer_message}/>}<AddEvidence result={result} input={input} onSubmit={onSubmit}/></div>
     {reportOpen && canReport && result.report_token && <ReportDialog token={result.report_token} indicators={result.reportable_indicators ?? []} onClose={() => setReportOpen(false)}/>}
-  </section>
+  </section></>
 }
 
 function WithdrawPage() {
@@ -468,6 +486,14 @@ export default function App() {
     if ((response as ConfirmationNeeded).status === 'needs_confirmation') { setPending((response as ConfirmationNeeded).ocr_conflicts); return }
     setPending(null); setResult(response as AnalyzeResponse)
   }
+  // A demo click clears any shown result first, then Home remounts with the letter and runs it once.
+  const [demoRun, setDemoRun] = useState({ n: 0, pending: false })
+  const pickDemo = useCallback((stem: string) => {
+    setResult(null); setPending(null)
+    setInput({ text: demoLetterText(stem), file: null })
+    setDemoRun(old => ({ n: old.n + 1, pending: true }))
+  }, [])
+  const onDemoPick = DEMO_ENABLED ? pickDemo : undefined
   let path = window.location.pathname.replace(/\/$/, '') || '/'
   if (path === '/dashboard') {
     window.history.replaceState(null, '', '/placement-cell' + window.location.search)
@@ -480,7 +506,7 @@ export default function App() {
   else if (path === '/placement-cell') page = <DashboardPage/>
   else if (path === '/how-it-works') page = <HowPage/>
   else if (pending && path === '/') page = <ConfirmOcr key={pending.map(c => c.field + c.candidates.join()).join('|')} conflicts={pending} onConfirm={corrections => submit(input, corrections)} onBack={() => setPending(null)}/>
-  else if (result && path === '/') page = <Result result={result} input={input} onSubmit={submit} onClear={() => { setResult(null); setInput({ text: '', file: null }) }}/>
-  else page = <Home onSubmit={submit} initial={input}/>
+  else if (result && path === '/') page = <Result result={result} input={input} onSubmit={submit} onClear={() => { setResult(null); setInput({ text: '', file: null }) }} onDemoPick={onDemoPick}/>
+  else page = <Home key={demoRun.n} onSubmit={submit} initial={input} autoRun={demoRun.pending} onAutoRun={() => setDemoRun(old => ({ ...old, pending: false }))} onDemoPick={path === '/' ? onDemoPick : undefined}/>
   return <Shell>{page}</Shell>
 }

@@ -36,7 +36,15 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .textButton { min-height: 44px; min-width: 44px; padding: 5px 8px; border: 0; background: var(--obsidian); color: var(--platinum); text-decoration: underline; text-underline-offset: 3px; font-weight: 400; }
 .textButton:hover:not(:disabled) { background: var(--graphite); }
 .error { margin: 16px 0 0; padding: 12px; border-inline-start: 2px solid var(--platinum); color: var(--platinum); }
-.samples { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 22px; color: var(--steel); font-size: 14px; }
+.demoPicker { display: grid; gap: 10px; margin: 22px 0 0; padding-top: 18px; border-top: 1px solid var(--graphite); }
+.demoPicker h2 { margin: 0; color: var(--platinum); font-size: 14px; font-weight: 500; }
+.demoButtons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.demoButtons button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14px; }
+.demoKey { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px; border: 1px solid var(--steel); border-radius: 2px; color: var(--steel); font-size: 12px; font-variant-numeric: tabular-nums; }
+.demoMore button { padding: 8px 12px; font-size: 13px; font-weight: 500; }
+.demoMoreLabel { color: var(--steel); font-size: 13px; }
+.demoPicker:has(+ .result) { margin: 0 0 28px; padding: 0 0 18px; border-top: 0; border-bottom: 1px solid var(--graphite); }
+.samples {display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 22px; color: var(--steel); font-size: 14px; }
 .result { display: grid; grid-template-columns: minmax(280px, .78fr) minmax(0, 1.22fr); align-items: start; gap: 42px; }
 .resultSide, .evidenceSide { min-width: 0; }
 .verdict { padding: 26px; border-radius: 4px; animation: verdictIn 280ms both; }
