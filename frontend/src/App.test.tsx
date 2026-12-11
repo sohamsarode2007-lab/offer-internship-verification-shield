@@ -315,38 +315,75 @@ describe('interface errors', () => {
   })
 })
 
-describe('Scam trends page', () => {
+describe('VIT Pune placement cell page', () => {
+  const BANNER = 'Demo data: the reports on this page are simulated for the VIT Pune pilot. They are not real student reports.'
   const dashboardData = {
-    institution: 'Public', sender_threshold: 3, weeks: ['2026-W46'], by_week_band: [], by_week_category: [],
+    institution: 'VIT Pune', simulated: false, sender_threshold: 3, weeks: ['2026-W46'], by_week_band: [], by_week_category: [],
     category_summary: [
       { category: 'registration_fee', total: 61, last_4_weeks: 28, previous_8_weeks: 33, trend: 'Rising' },
       { category: 'sender_spoofing', total: '<5', last_4_weeks: '<5', previous_8_weeks: '<5', trend: null },
     ],
     top_senders: [
-      { indicator: 'pl•••@gmail.com', indicator_type: 'email', reports: 12, first_week: '2026-W36', last_week: '2026-W46', most_common_category: 'free_mailbox_impersonation', dispute_status: null },
-      { indicator: 'brightpath-hiring.example', indicator_type: 'domain', reports: 4, first_week: '2026-W40', last_week: '2026-W44', most_common_category: 'registration_fee', dispute_status: 'disputed by the company, under review' },
+      { indicator: 'pl•••@gmail.com', indicator_type: 'email', reports: 12, first_week: '2026-W36', last_week: '2026-W46', most_common_category: 'free_mailbox_impersonation', dispute_status: null, simulated: false },
+      { indicator: 'brightpath-hiring.example', indicator_type: 'domain', reports: 4, first_week: '2026-W40', last_week: '2026-W44', most_common_category: 'registration_fee', dispute_status: 'disputed by the company, under review', simulated: false },
     ],
-  } as const
+  }
+  const simulatedData = {
+    ...dashboardData, simulated: true,
+    top_senders: [
+      { indicator: 'careerd•••@ybl', indicator_type: 'upi', reports: 6, first_week: '2026-W40', last_week: '2026-W46', most_common_category: 'security_deposit', dispute_status: null, simulated: true },
+      { indicator: 'real•••@scam.example', indicator_type: 'email', reports: 3, first_week: '2026-W45', last_week: '2026-W46', most_common_category: 'registration_fee', dispute_status: null, simulated: false },
+    ],
+  }
   it('loads without a key and shows the senders table above the chart', async () => {
+    vi.mocked(api.loadDashboard).mockResolvedValueOnce(structuredClone(dashboardData) as never)
+    window.history.replaceState({}, '', '/placement-cell')
+    render(<App />)
+    expect(await screen.findByRole('heading', { name: 'VIT Pune placement cell', level: 1 })).toBeInTheDocument()
+    expect(screen.queryByLabelText(/API key/i)).not.toBeInTheDocument()
+    const senders = await screen.findByRole('heading', { name: 'Senders targeting VIT Pune students' })
+    const chart = screen.getByRole('heading', { name: 'Results by week' })
+    expect(senders.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(screen.getByText(/Shown only after 3 or more separate reports name the same sender, made on at least two different days\./)).toBeInTheDocument()
+    const table = screen.getByRole('table', { name: 'Senders targeting VIT Pune students' })
+    expect(within(table).getByText('pl•••@gmail.com')).toBeInTheDocument()
+    expect(within(table).getByText('Flagged in 12 reports from VIT Pune students')).toBeInTheDocument()
+    expect(within(table).getByText('Flagged in 4 reports from VIT Pune students')).toBeInTheDocument()
+    expect(within(table).getByText('Disputed by the company, under review')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Export warning list' })).toHaveAttribute('href', expect.stringContaining('/placement-cell/senders.csv'))
+    expect(vi.mocked(api.loadDashboard)).toHaveBeenCalledWith()
+  })
+  it('shows no demo banner or Simulated tag when the data is not simulated', async () => {
+    vi.mocked(api.loadDashboard).mockResolvedValueOnce(structuredClone(dashboardData) as never)
+    window.history.replaceState({}, '', '/placement-cell')
+    render(<App />)
+    await screen.findByRole('table', { name: 'Senders targeting VIT Pune students' })
+    expect(screen.queryByText(BANNER)).not.toBeInTheDocument()
+    expect(screen.queryByText('Simulated')).not.toBeInTheDocument()
+  })
+  it('shows the demo banner above the page and tags only simulated rows', async () => {
+    vi.mocked(api.loadDashboard).mockResolvedValueOnce(structuredClone(simulatedData) as never)
+    window.history.replaceState({}, '', '/placement-cell')
+    render(<App />)
+    const banner = await screen.findByText(BANNER)
+    const title = screen.getByRole('heading', { name: 'VIT Pune placement cell', level: 1 })
+    expect(banner.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const table = screen.getByRole('table', { name: 'Senders targeting VIT Pune students' })
+    const [, simulatedRow, realRow] = within(table).getAllByRole('row')
+    expect(within(simulatedRow).getByText('Simulated')).toBeInTheDocument()
+    expect(within(simulatedRow).getByText('Flagged in 6 reports from VIT Pune students')).toBeInTheDocument()
+    expect(within(realRow).queryByText('Simulated')).not.toBeInTheDocument()
+  })
+  it('redirects the old /dashboard address to /placement-cell', async () => {
     vi.mocked(api.loadDashboard).mockResolvedValueOnce(structuredClone(dashboardData) as never)
     window.history.replaceState({}, '', '/dashboard')
     render(<App />)
-    expect(await screen.findByRole('heading', { name: 'Scam trends' })).toBeInTheDocument()
-    expect(screen.queryByLabelText(/API key/i)).not.toBeInTheDocument()
-    const senders = await screen.findByRole('heading', { name: 'Reported senders' })
-    const chart = screen.getByRole('heading', { name: 'Results by week' })
-    expect(senders.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByText('Shown only after 3 or more separate reports name the same sender, made on at least two different days.')).toBeInTheDocument()
-    const table = screen.getByRole('table', { name: 'Reported senders' })
-    expect(within(table).getByText('pl•••@gmail.com')).toBeInTheDocument()
-    expect(within(table).getByText('12')).toBeInTheDocument()
-    expect(within(table).getByText('Disputed by the company, under review')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Export warning list' })).toHaveAttribute('href', expect.stringContaining('/trends/senders.csv'))
-    expect(vi.mocked(api.loadDashboard)).toHaveBeenCalledWith()
+    expect(await screen.findByRole('heading', { name: 'VIT Pune placement cell', level: 1 })).toBeInTheDocument()
+    expect(window.location.pathname).toBe('/placement-cell')
   })
   it('shows one row per category with totals and a trend word instead of a week grid', async () => {
     vi.mocked(api.loadDashboard).mockResolvedValueOnce(structuredClone(dashboardData) as never)
-    window.history.replaceState({}, '', '/dashboard')
+    window.history.replaceState({}, '', '/placement-cell')
     render(<App />)
     const table = await screen.findByRole('table', { name: 'Scam categories' })
     const headers = within(table).getAllByRole('columnheader').map(h => h.textContent)
@@ -357,25 +394,50 @@ describe('Scam trends page', () => {
     expect(within(spoof).getAllByText('<5')).toHaveLength(3)
     expect(within(spoof).getByText('—')).toBeInTheDocument()
     expect(screen.queryByRole('table', { name: 'Scam categories by week' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Export weekly data' })).toHaveAttribute('href', expect.stringContaining('/trends/weekly.csv'))
+    expect(screen.getByRole('link', { name: 'Export weekly data' })).toHaveAttribute('href', expect.stringContaining('/placement-cell/weekly.csv'))
   })
-  it('names the page in the navigation and has no college-code field', () => {
+  it('names the page "Placement cell" in the navigation and has no college-code field', () => {
     render(<App />)
-    expect(screen.getByRole('link', { name: 'Scam trends' })).toHaveAttribute('href', '/dashboard')
+    const nav = screen.getByRole('navigation', { name: 'Main navigation' })
+    expect(within(nav).getByRole('link', { name: 'Placement cell' })).toHaveAttribute('href', '/placement-cell')
     expect(screen.queryByLabelText(/college/i)).not.toBeInTheDocument()
   })
 })
 
+describe('flagged-by-students warning on the result', () => {
+  const warning = 'This UPI ID (careerd•••@ybl) has been flagged in 6 reports from VIT Pune students (simulated demo data).'
+  it('shows the community_reports details directly under the check, with a warning glyph, when it fails', async () => {
+    await showResult(payload({ checks: [
+      { check_name: 'payment_detection', status: 'fail', details: 'Payment demand: security deposit.' },
+      { check_name: 'community_reports', status: 'fail', score: 25, details: warning },
+    ] }))
+    const text = await screen.findByText(warning)
+    expect(text.closest('details')).toBeNull()                           // not hidden behind "Details"
+    expect(text.closest('p')).toHaveTextContent('⚠')
+    const row = text.closest('tr')!
+    expect(within(row).getByRole('rowheader')).toHaveTextContent('Reports from other job seekers')
+    expect(screen.getByText('Payment demand: security deposit.').closest('details')).not.toBeNull()   // other checks unchanged
+  })
+  it('keeps a passing community check behind Details', async () => {
+    await showResult(payload({ checks: [
+      { check_name: 'community_reports', status: 'pass', score: 0, details: 'No matching community scam reports were found.' },
+    ] }))
+    const text = await screen.findByText('No matching community scam reports were found.', { selector: 'p' })
+    expect(text.closest('details')).not.toBeNull()
+    expect(screen.queryByText('⚠')).not.toBeInTheDocument()
+  })
+})
+
 describe('community report consent', () => {
-  it('matches the version 4 text in the privacy design', () => {
+  it('matches the version 5 text in the privacy design', () => {
     const path = [resolve(process.cwd(), '../docs/PRIVACY_DESIGN.md'), resolve(process.cwd(), 'docs/PRIVACY_DESIGN.md')].find(existsSync)!
     const doc = readFileSync(path, 'utf8')
-    const quote = doc.match(/> Share these details[\s\S]*?so it can warn other job seekers\./)?.[0]
+    const quote = doc.match(/> Share these details[\s\S]*?so it can warn other students\./)?.[0]
     expect(quote).toBeTruthy()
     expect(quote!.split('\n').map(line => line.replace(/^>\s?/, '').trim()).join(' ').replace(/\s+/g, ' ')).toBe(CONSENT_TEXT)
-    expect(CONSENT_VERSION).toBe(4)
-    expect(doc).toContain('version `4`')
-    expect(CONSENT_TEXT.endsWith("The public scam-trends page will show these details in masked form so it can warn other job seekers.")).toBe(true)
+    expect(CONSENT_VERSION).toBe(5)
+    expect(doc).toContain('version `5`')
+    expect(CONSENT_TEXT.endsWith("The VIT Pune placement cell page will show these details in masked form so it can warn other students.")).toBe(true)
   })
 
   it('allows a wording-only report when every detail is unticked', async () => {
@@ -403,7 +465,7 @@ describe('community report consent', () => {
     expect(screen.getByRole('button', { name: 'Report scam' })).toBeEnabled()
     await user.click(screen.getByRole('button', { name: 'Report scam' }))
     expect(await screen.findByText('once-only-secret-code-123456')).toBeInTheDocument()
-    expect(vi.mocked(api.submitReport)).toHaveBeenCalledWith(expect.objectContaining({ consent: true, consent_version: 4, selected_indicators: ['phone:two'] }))
+    expect(vi.mocked(api.submitReport)).toHaveBeenCalledWith(expect.objectContaining({ consent: true, consent_version: 5, selected_indicators: ['phone:two'] }))
     expect(localStorage.length).toBe(0)
     expect(sessionStorage.length).toBe(0)
   })
@@ -677,7 +739,7 @@ describe('upload and copy feedback', () => {
   })
   it('lets the dashboard be retried after a failed load', async () => {
     vi.mocked(api.loadDashboard).mockRejectedValueOnce(new Error('The dashboard could not be loaded.'))
-      .mockResolvedValueOnce({ institution: 'Public', sender_threshold: 3, weeks: [], by_week_band: [], by_week_category: [], category_summary: [], top_senders: [] } as never)
+      .mockResolvedValueOnce({ institution: 'VIT Pune', sender_threshold: 3, weeks: [], by_week_band: [], by_week_category: [], category_summary: [], top_senders: [] } as never)
     window.history.replaceState({}, '', '/dashboard')
     const user = userEvent.setup(); render(<App />)
     expect(await screen.findByRole('alert')).toHaveTextContent('could not be loaded')

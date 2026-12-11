@@ -105,13 +105,15 @@ Cloud Vision for text extraction. PDFs with a usable text layer are extracted
 locally. The OCR request content is not stored by this application.
 
 Before the report is sent, show the exact masked selected indicators. Require
-an unchecked-by-default checkbox with this exact wording, version `4`:
+an unchecked-by-default checkbox with this exact wording, version `5`:
 
-> Share these details to warn other job seekers: the payment and contact details you selected above, and a scrambled fingerprint of the letter's wording with names and numbers removed. We don't store the letter, your name or your contact details. You can withdraw this report later with the code we give you. The public scam-trends page will show these details in masked form so it can warn other job seekers.
+> Share these details to warn other job seekers: the payment and contact details you selected above, and a scrambled fingerprint of the letter's wording with names and numbers removed. We don't store the letter, your name or your contact details. You can withdraw this report later with the code we give you. The VIT Pune placement cell page will show these details in masked form so it can warn other students.
 
-Store `consent_version=4` with each accepted report. Only version 4 is
-accepted; versions 1 to 3 are obsolete (version 3 named a single college
-instead of the public scam-trends page). No report is accepted without affirmative consent.
+Store `consent_version=5` with each accepted report. Only version 5 is
+accepted; versions 1 to 4 are obsolete (version 4 named a public scam-trends
+page instead of the VIT Pune placement cell page). Reports given under version 4
+no longer count towards warnings or appear on the page. No report is accepted
+without affirmative consent. The demo seeder writes the current version.
 
 The response to `/report` includes a one-time withdrawal code. `POST
 /report/withdraw {code}` is the report consent-withdrawal mechanism: it deletes

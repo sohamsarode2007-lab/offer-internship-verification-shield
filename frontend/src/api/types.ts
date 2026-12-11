@@ -47,7 +47,7 @@ export interface ReportableIndicator {
 export interface ReportRequest {
   report_token: string
   consent: true
-  consent_version: 4
+  consent_version: 5
   selected_indicators: string[]
 }
 
@@ -78,6 +78,8 @@ export interface TopSender {
   last_week: string | null
   most_common_category: ScamCategory
   dispute_status: string | null
+  /** True when any of this sender's reports are simulated demo rows (DEMO_MODE only). */
+  simulated?: boolean
 }
 export interface CategorySummaryRow {
   category: ScamCategory
@@ -89,6 +91,8 @@ export interface CategorySummaryRow {
 }
 export interface InstitutionDashboard {
   institution: string
+  /** True whenever simulated demo rows are part of this response; drives the demo-data banner. */
+  simulated?: boolean
   category_summary: CategorySummaryRow[]
   sender_threshold: number
   top_senders: TopSender[]

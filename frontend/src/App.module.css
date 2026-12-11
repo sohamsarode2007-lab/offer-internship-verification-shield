@@ -114,6 +114,10 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--platinum
 .sendersSection .ledger td { font-size: 14px; }
 .numeric { text-align: right; font-variant-numeric: tabular-nums; }
 .disputed { color: var(--steel); font-style: italic; }
+.demoBanner { margin: 0 0 24px; padding: 12px 16px; border: 1px solid var(--platinum); border-inline-start-width: 4px; background: var(--basalt); color: var(--platinum); font-size: 14px; line-height: 1.5; }
+.simulatedTag { display: inline-block; margin-inline-start: 8px; padding: 1px 6px; border: 1px solid var(--steel); border-radius: 2px; color: var(--steel); font-size: 11px; font-weight: 500; letter-spacing: .02em; vertical-align: 1px; white-space: nowrap; }
+.countSentence { display: block; margin-top: 4px; color: var(--steel); font-size: 12px; text-align: right; white-space: normal; }
+.communityWarning { display: flex; gap: 8px; margin: 8px 0 0; padding: 10px 12px; border-inline-start: 2px solid var(--white); background: var(--basalt); color: var(--platinum); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .emptyNote { color: var(--steel); font-size: 14px; }
 .chartPanel { padding: 18px 0; border-block: 1px solid var(--graphite); }
 .chartLegend { display: flex; flex-wrap: wrap; gap: 22px; margin: 0 0 14px; color: var(--steel); font-size: 13px; }

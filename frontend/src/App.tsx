@@ -25,7 +25,7 @@ const categoryLabels: Record<ScamCategory, string> = {
 const bandClass = (band?: string | null) => band === 'high risk' ? styles.highRisk : band === 'likely legitimate' ? styles.likely : styles.manual
 
 function Header() {
-  return <header className={styles.header}><a className={styles.brand} href="/">Offer shield</a><nav aria-label="Main navigation"><a href="/how-it-works">How it works</a><a href="/dashboard">Scam trends</a></nav></header>
+  return <header className={styles.header}><a className={styles.brand} href="/">Offer shield</a><nav aria-label="Main navigation"><a href="/how-it-works">How it works</a><a href="/placement-cell">Placement cell</a></nav></header>
 }
 function Footer() {
   return <footer className={styles.footer}><span>Check independently before you pay or share sensitive details.</span><nav aria-label="Support links"><a href="/withdraw">Withdraw a report</a><a href="/dispute">Dispute an indicator</a></nav></footer>
@@ -97,9 +97,10 @@ function EvidenceLedger({ checks, meta = [], checklist = [] }: { checks: CheckRe
   return <section className={styles.ledgerSection}><h2>Evidence</h2><div className={styles.ledgerWrap}><table className={styles.ledger} aria-label="Evidence"><thead><tr><th scope="col">Check</th><th scope="col">Result</th></tr></thead><tbody>{checks.map((check, index) => {
     const details = check.details ?? ''
     const m = meta.find(item => item.check_name === check.check_name)
+    const communityWarning = check.check_name === 'community_reports' && check.status === 'fail' && details
     return <tr className={styles.ledgerRow} key={`${check.check_name}-${index}`} style={{ '--row-index': index } as React.CSSProperties}>
       <th scope="row">{labelByCheck[check.check_name] ?? check.check_name.replaceAll('_', ' ')}</th>
-      <td><span className={styles.status}><span aria-hidden="true">{statusGlyph[check.status]}</span> {check.check_name === 'community_reports' && check.status === 'pass' ? 'No matching reports' : statusText[check.status]}</span>{m && <span className={styles.sourceNote}>Source: {sourceText[m.source] ?? m.source} · {affectsText[m.affects] ?? m.affects} · confidence: {m.confidence === 'none' ? 'not enough to tell' : m.confidence}</span>}{m?.limits && <span className={styles.sourceNote}>{m.freshness ? `Data: ${m.freshness}. ` : ''}{m.limits}</span>}{details && <details className={styles.details}><summary>Details</summary><p>{details}</p></details>}</td>
+      <td><span className={styles.status}><span aria-hidden="true">{statusGlyph[check.status]}</span> {check.check_name === 'community_reports' && check.status === 'pass' ? 'No matching reports' : statusText[check.status]}</span>{m && <span className={styles.sourceNote}>Source: {sourceText[m.source] ?? m.source} · {affectsText[m.affects] ?? m.affects} · confidence: {m.confidence === 'none' ? 'not enough to tell' : m.confidence}</span>}{m?.limits && <span className={styles.sourceNote}>{m.freshness ? `Data: ${m.freshness}. ` : ''}{m.limits}</span>}{communityWarning ? <p className={styles.communityWarning}><span aria-hidden="true">⚠</span> {details}</p> : details && <details className={styles.details}><summary>Details</summary><p>{details}</p></details>}</td>
     </tr>
   })}</tbody></table></div>{checklist.length > 0 && <><h3>What information was available</h3><ul className={styles.evidenceChecklist}>{checklist.map(item => <li key={item.id}><strong>{item.title}: {item.status === 'present' ? 'Present' : item.status === 'missing' ? 'Not detected' : 'Could not be checked'}</strong><span>{item.advice}</span></li>)}</ul></>}</section>
 }
@@ -345,13 +346,17 @@ const senderTypeLabels: Record<TopSender['indicator_type'], string> = {
   email: 'Email', domain: 'Email domain', upi: 'UPI ID', phone: 'Phone', bank: 'Bank account', telegram: 'Telegram handle',
 }
 
+const INSTITUTION = 'VIT Pune'
+const SIMULATED_BANNER ='Demo data: the reports on this page are simulated for the VIT Pune pilot. They are not real student reports.'
+const SENDERS_TITLE = `Senders targeting ${INSTITUTION} students`
+
 function SendersTable({ dashboard }: { dashboard: InstitutionDashboard }) {
   const senders = dashboard.top_senders ?? []
   return <section className={styles.sendersSection} aria-labelledby="senders-title">
-    <div className={styles.sendersHead}><h2 id="senders-title">Reported senders</h2><a className={styles.exportLink} href={SENDERS_CSV_URL} download>Export warning list</a></div>
-    <p className={styles.help}>Shown only after {dashboard.sender_threshold ?? 3} or more separate reports name the same sender, made on at least two different days.</p>
-    {senders.length ? <div className={styles.ledgerWrap}><table className={styles.ledger} aria-label="Reported senders"><thead><tr><th scope="col">Sender</th><th scope="col">Type</th><th scope="col" className={styles.numeric}>Reports</th><th scope="col">Seen</th><th scope="col">Most common</th><th scope="col">Status</th></tr></thead><tbody>{senders.map(s => <tr className={styles.ledgerRow} key={`${s.indicator_type}:${s.indicator}`}>
-      <th scope="row">{s.indicator}</th><td>{senderTypeLabels[s.indicator_type] ?? s.indicator_type}</td><td className={styles.numeric}>{s.reports}</td><td>{s.first_week === s.last_week ? s.first_week : `${s.first_week} – ${s.last_week}`}</td><td>{categoryLabels[s.most_common_category] ?? s.most_common_category}</td><td>{s.dispute_status ? <span className={styles.disputed}>Disputed by the company, under review</span> : '—'}</td>
+    <div className={styles.sendersHead}><h2 id="senders-title">{SENDERS_TITLE}</h2><a className={styles.exportLink} href={SENDERS_CSV_URL} download>Export warning list</a></div>
+    <p className={styles.help}>Shown only after {dashboard.sender_threshold ?? 3} or more separate reports name the same sender, made on at least two different days. Counts are reports, not verified unique students.</p>
+    {senders.length ? <div className={styles.ledgerWrap}><table className={styles.ledger} aria-label={SENDERS_TITLE}><thead><tr><th scope="col">Sender</th><th scope="col">Type</th><th scope="col" className={styles.numeric}>Reports</th><th scope="col">Seen</th><th scope="col">Most common</th><th scope="col">Status</th></tr></thead><tbody>{senders.map(s => <tr className={styles.ledgerRow} key={`${s.indicator_type}:${s.indicator}`}>
+      <th scope="row">{s.indicator}{s.simulated && <span className={styles.simulatedTag}>Simulated</span>}</th><td>{senderTypeLabels[s.indicator_type] ?? s.indicator_type}</td><td className={styles.numeric}>{s.reports}<span className={styles.countSentence}>Flagged in {s.reports} reports from {INSTITUTION} students</span></td><td>{s.first_week === s.last_week ? s.first_week : `${s.first_week} – ${s.last_week}`}</td><td>{categoryLabels[s.most_common_category] ?? s.most_common_category}</td><td>{s.dispute_status ? <span className={styles.disputed}>Disputed by the company, under review</span> : '—'}</td>
     </tr>)}</tbody></table></div> : <p className={styles.emptyNote}>No sender has {dashboard.sender_threshold ?? 3} or more separate reports yet.</p>}
   </section>
 }
@@ -377,7 +382,7 @@ function DashboardPage() {
       .catch(err => { if (active) setError(err instanceof Error ? err.message : 'The dashboard could not be loaded.') })
     return () => { active = false }
   }, [attempt])
-  return <section className={styles.dashboardPage}><h1>Scam trends</h1><p>Weekly results, scam categories and reported senders from checks on this site. Counts are checks, not verified unique people.</p>{!dashboard && !error && <p className={styles.help} role="status">Loading…</p>}{error && <><p role="alert" className={styles.error}>{error}</p><button type="button" className={styles.secondaryButton} onClick={() => setAttempt(n => n + 1)}>Try again</button></>}{dashboard && <div className={styles.dashboardResults}><SendersTable dashboard={dashboard}/><h2>Results by week</h2><TrendChart dashboard={dashboard}/><CategorySummary dashboard={dashboard}/></div>}</section>
+  return <section className={styles.dashboardPage}>{dashboard?.simulated && <p className={styles.demoBanner} role="note">{SIMULATED_BANNER}</p>}<h1>{INSTITUTION} placement cell</h1><p>Weekly results, scam categories and senders reported by {INSTITUTION} students. Counts are checks and reports, not verified unique students.</p>{!dashboard && !error && <p className={styles.help} role="status">Loading…</p>}{error && <><p role="alert" className={styles.error}>{error}</p><button type="button" className={styles.secondaryButton} onClick={() => setAttempt(n => n + 1)}>Try again</button></>}{dashboard && <div className={styles.dashboardResults}><SendersTable dashboard={dashboard}/><h2>Results by week</h2><TrendChart dashboard={dashboard}/><CategorySummary dashboard={dashboard}/></div>}</section>
 }
 
 const sourceStatusText: Record<string, string> = { current: 'Up to date', stale: 'Out of date', unknown: 'Date unknown' }
@@ -407,7 +412,7 @@ function HowPage() {
     <section><h2>How to read the result</h2><p>“No red flags found” (called “likely legitimate” in the data the service returns) requires a passing domain, present non-failing registration and an external verification signal. It is never proof: the tool cannot tell who controls a domain. Otherwise structural checks alone cannot establish legitimacy. A payment demand forces high risk. These are rules, not a trained model.</p></section>
     <section><h2>Planned and unavailable checks</h2><p>No additional future check is claimed in the current capability statements. Company registry records are looked up locally; this service does not query a registry over the network. Sender authentication is available for .eml uploads only. Other input types cannot authenticate the sender.</p></section>
     <SourcesPanel/>
-    <section><h2>Privacy and limits</h2><p>The offer text and file aren’t stored. Analysis results are retained. Every check adds one anonymous count (week, result and scam category only; no text, contact details, file name or IP address) to the public Scam trends page, where any count below five is shown as &lt;5. These counts are kept for 24 months. Counts represent checks, not verified unique people.</p><p><a href="https://github.com/sohamsarode2007-lab/offer-internship-verification-shield/blob/main/docs/PRIVACY_DESIGN.md">Read the privacy design</a>. <a href="https://github.com/sohamsarode2007-lab/offer-internship-verification-shield/blob/main/CLAIMS.md">Read current capability claims</a>.</p></section>
+    <section><h2>Privacy and limits</h2><p>The offer text and file aren’t stored. Analysis results are retained. Every check adds one anonymous count (week, result and scam category only; no text, contact details, file name or IP address) to the VIT Pune placement cell page, where any count below five is shown as &lt;5. These counts are kept for 24 months. Counts represent checks, not verified unique students. In the VIT Pune demo, that page can also show simulated reports; they are always labelled as simulated demo data.</p><p><a href="https://github.com/sohamsarode2007-lab/offer-internship-verification-shield/blob/main/docs/PRIVACY_DESIGN.md">Read the privacy design</a>. <a href="https://github.com/sohamsarode2007-lab/offer-internship-verification-shield/blob/main/CLAIMS.md">Read current capability claims</a>.</p></section>
   </article>
 }
 
@@ -463,12 +468,16 @@ export default function App() {
     if ((response as ConfirmationNeeded).status === 'needs_confirmation') { setPending((response as ConfirmationNeeded).ocr_conflicts); return }
     setPending(null); setResult(response as AnalyzeResponse)
   }
-  const path = window.location.pathname.replace(/\/$/, '') || '/'
+  let path = window.location.pathname.replace(/\/$/, '') || '/'
+  if (path === '/dashboard') {
+    window.history.replaceState(null, '', '/placement-cell' + window.location.search)
+    path = '/placement-cell'
+  }
   let page: React.ReactNode
   if (path === '/withdraw') page = <WithdrawPage/>
   else if (path === '/dispute') page = <DisputePage/>
   else if (path === '/verify-dispute') page = <VerifyDisputePage/>
-  else if (path === '/dashboard') page = <DashboardPage/>
+  else if (path === '/placement-cell') page = <DashboardPage/>
   else if (path === '/how-it-works') page = <HowPage/>
   else if (pending && path === '/') page = <ConfirmOcr key={pending.map(c => c.field + c.candidates.join()).join('|')} conflicts={pending} onConfirm={corrections => submit(input, corrections)} onBack={() => setPending(null)}/>
   else if (result && path === '/') page = <Result result={result} input={input} onSubmit={submit} onClear={() => { setResult(null); setInput({ text: '', file: null }) }}/>

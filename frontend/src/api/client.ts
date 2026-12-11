@@ -76,10 +76,10 @@ export function verifyDispute(token: string) {
   return request<{ status: string; message: string }>('/disputes/verify', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) })
 }
 export function loadDashboard() {
-  return request<InstitutionDashboard>('/trends/dashboard')
+  return request<InstitutionDashboard>('/placement-cell/dashboard')
 }
-export const SENDERS_CSV_URL = `${API_BASE}/trends/senders.csv`
-export const WEEKLY_CSV_URL = `${API_BASE}/trends/weekly.csv`
+export const SENDERS_CSV_URL = `${API_BASE}/placement-cell/senders.csv`
+export const WEEKLY_CSV_URL = `${API_BASE}/placement-cell/weekly.csv`
 
 /** Which optional features the server has switched on. Any failure means none. */
 export async function loadConfig(): Promise<{ link_lookups: boolean; web_lookup: boolean; cloud_vision_ocr: boolean }> {
