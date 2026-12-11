@@ -67,6 +67,22 @@ test('the gmail placement-desk letter warns with the exact report count', async 
   await capture(page, testInfo, 'vit-result-email-warning')
 })
 
+const DEMO_LETTERS = [
+  'legit_emberlake', 'demo_kothrud_gmail_small_firm', 'registry_struck_off_tarnwick', 'registry_cin_mismatch_halvorn',
+  'demo_fake_iit_placement', 'demo_emberlake_lookalike_bank', 'scam_fake_govt_scheme_fee', 'scam_gmail_placement_desk',
+  'demo_quillmere_genuine', 'scam_shared_upi_corvane', 'demo_telegram_task_job', 'legit_brightpath_young_startup',
+  'registry_name_match_quillmere',
+]
+
+test('every demo letter is served at /demo/ exactly as in fixtures/demo', async ({ page }) => {
+  const lf = (s: string) => s.replace(/\r\n/g, '\n').trim()
+  for (const stem of DEMO_LETTERS) {
+    const response = await page.request.get(`/demo/${stem}.txt`)
+    expect(response.ok(), stem).toBe(true)
+    expect(lf(await response.text()), stem).toBe(lf(readFileSync(path.join(root, 'fixtures', 'demo', `${stem}.txt`), 'utf8')))
+  }
+})
+
 test('the old /dashboard address opens the placement cell', async ({ page }) => {
   await page.goto('/dashboard')
   await expect(page).toHaveURL(/\/placement-cell$/)

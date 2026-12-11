@@ -8,16 +8,22 @@ import pytest
 from app.services import domain_verification as dv
 from conftest import DEMO_DIR, DEMO_LETTERS, make_fixture_dns
 from pathlib import Path
+from test_demo_seed import seeded  # noqa: F401  (fixture: simulated VIT Pune reports, DEMO_MODE=1)
 
 EML_DIR = Path(__file__).parent / "fixtures" / "eml"
+# Demo letters that exist only in fixtures/demo (run_demo and the /demo sample files use that folder).
+DEMO_FIXTURES_DIR = Path(__file__).resolve().parent.parent / "fixtures" / "demo"
+DEMO_ONLY_LETTERS = ["demo_kothrud_gmail_small_firm", "demo_fake_iit_placement", "demo_emberlake_lookalike_bank",
+                     "demo_telegram_task_job", "demo_quillmere_genuine", "scam_gmail_placement_desk"]
+PDF_CASES = [(DEMO_DIR, stem) for stem in DEMO_LETTERS] + [(DEMO_FIXTURES_DIR, stem) for stem in DEMO_ONLY_LETTERS]
 
 
-def analyze(client, stem, path):
+def analyze(client, stem, path, directory=DEMO_DIR):
     if path == "text":
-        text = (DEMO_DIR / f"{stem}.txt").read_text(encoding="utf-8")
+        text = (directory / f"{stem}.txt").read_text(encoding="utf-8")
         r = client.post("/analyze", data={"text": text})
     else:
-        pdf = (DEMO_DIR / f"{stem}.pdf").read_bytes()
+        pdf = (directory / f"{stem}.pdf").read_bytes()
         r = client.post("/analyze", files={"file": (f"{stem}.pdf", pdf, "application/pdf")})
     assert r.status_code == 200, r.text
     return r.json()
@@ -39,14 +45,18 @@ def test_demo_document(demo_client, stem, expected_band, expected_score, path):
     assert body["scoring_model"] == "rule_based_v2"
 
 
-@pytest.mark.parametrize("stem", DEMO_LETTERS)
-def test_every_demo_pdf_matches_its_text(demo_client, stem):
-    """Each offer-letter PDF has a real text layer and scores exactly like its .txt source."""
-    text_body = analyze(demo_client, stem, "text")
-    pdf_body = analyze(demo_client, stem, "pdf")
+@pytest.mark.parametrize("directory,stem", PDF_CASES, ids=[stem for _, stem in PDF_CASES])
+def test_every_demo_pdf_matches_its_text(demo_client, seeded, directory, stem):  # noqa: F811
+    """Each offer-letter PDF has a real text layer and scores exactly like its .txt source,
+    including the community warning from the seeded simulated reports."""
+    text_body = analyze(demo_client, stem, "text", directory)
+    pdf_body = analyze(demo_client, stem, "pdf", directory)
     assert (pdf_body["risk_band"], pdf_body["overall_risk_score"]) == \
         (text_body["risk_band"], text_body["overall_risk_score"])
     assert [c["status"] for c in pdf_body["checks"]] == [c["status"] for c in text_body["checks"]]
+    community = [next(c["details"] for c in b["checks"] if c["check_name"] == "community_reports")
+                 for b in (text_body, pdf_body)]
+    assert community[0] == community[1]
 
 
 def test_company_name_returned_but_not_stored(demo_client):
@@ -71,12 +81,12 @@ def test_company_name_absent_when_not_extracted(api_client):
 
 def test_demo_pdfs_have_text_layer_and_letter_layout():
     import pdfplumber
-    for stem in DEMO_LETTERS:
-        with pdfplumber.open(DEMO_DIR / f"{stem}.pdf") as pdf:
+    for directory, stem in PDF_CASES:
+        with pdfplumber.open(directory / f"{stem}.pdf") as pdf:
             page = pdf.pages[0]
             text = page.extract_text() or ""
             header_size = max(ch["size"] for ch in page.chars)
-        source_first_line = (DEMO_DIR / f"{stem}.txt").read_text(encoding="utf-8").splitlines()[0]
+        source_first_line = (directory / f"{stem}.txt").read_text(encoding="utf-8").splitlines()[0]
         assert text.splitlines()[0] == source_first_line, stem      # company / sender header first
         assert header_size > 14, stem                                 # header set larger than body text
         assert len(text) > 400, stem                                  # real text layer, no OCR needed
