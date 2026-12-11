@@ -8,6 +8,8 @@ const baseEnv = {
   DATABASE_URL: db,
   INDICATOR_PEPPER: pepper,
   INDICATOR_KEY_VERSION: '1',
+  // run-e2e.mjs seeds simulated VIT Pune reports; they are visible (and labelled) only in demo mode.
+  DEMO_MODE: '1',
   RATE_LIMIT: '100/minute',
   ALLOWED_ORIGINS: 'http://localhost:5173,http://127.0.0.1:5173',
   LINK_LOOKUPS: '0',

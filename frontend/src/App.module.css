@@ -161,6 +161,7 @@ input[type='checkbox'] { width: 18px; height: 18px; accent-color: var(--platinum
   .ledger tbody th, .ledger tbody td { padding: 14px 8px; }
   .ledger tbody th { width: 40%; }
   .ledger thead th { padding-inline: 8px; }
+  .sendersSection .ledger { min-width: 680px; }
   .footer { align-items: flex-start; flex-direction: column; justify-content: center; padding-block: 18px; }
   .footer nav { gap: 18px; }
   .dialog { padding: 25px 18px; }

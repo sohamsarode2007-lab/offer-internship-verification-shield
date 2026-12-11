@@ -46,9 +46,9 @@ test('check an offer, report it, withdraw, dispute, and public pages', async ({ 
   await page.getByRole('button', { name: 'Submit dispute' }).click()
   await expect(page.getByRole('status')).toContainText('Dispute recorded; scoring continues while it is under review.')
 
-  // A fresh database has no senders with 3+ separate reports on 2+ days, so none may be listed.
-  await page.goto('/dashboard')
-  await expect(page.getByRole('heading', { name: 'Scam trends' })).toBeVisible()
+  // One withdrawn report: this sender has no 3+ separate reports on 2+ days, so it may not be listed.
+  await page.goto('/placement-cell')
+  await expect(page.getByRole('heading', { name: 'VIT Pune placement cell', level: 1 })).toBeVisible()
   await expect(page.getByText(/or more separate reports/).first()).toBeVisible()
   await expect(page.getByText(/fees\.desk/)).toHaveCount(0)
 
