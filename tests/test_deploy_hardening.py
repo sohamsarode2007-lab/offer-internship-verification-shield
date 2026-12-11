@@ -41,12 +41,16 @@ def test_production_guard_accepts_a_good_config_and_ignores_other_environments()
     ({"ALLOWED_ORIGINS": "*"}, "ALLOWED_ORIGINS"),
     ({"DATABASE_URL": "sqlite:///x.db"}, "PostgreSQL"),
     ({"RATE_LIMIT_ENABLED": "0"}, "RATE_LIMIT"),
-    ({"DEMO_MODE": "1"}, "DEMO_MODE"),
     ({"FORWARDED_ALLOW_IPS": ""}, "FORWARDED_ALLOW_IPS"),
 ])
 def test_production_guard_names_each_problem(change, expect):
     problems = production_problems({**GOOD, **change})
     assert problems and any(expect in p for p in problems)
+
+
+def test_production_allows_demo_mode_for_the_deployed_vit_pune_demo():
+    # The deployed demo shows simulated rows; they are always labelled (tests/test_demo_seed.py).
+    assert production_problems({**GOOD, "DEMO_MODE": "1"}) == []
 
 
 def test_app_refuses_to_start_with_a_bad_production_config(monkeypatch):

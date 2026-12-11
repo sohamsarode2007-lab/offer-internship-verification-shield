@@ -19,7 +19,12 @@ from app.services import payment_detection
 from app.services import upi_payment
 from app.utils.email_domains import is_free_mailbox, is_upi_handle
 
-CONSENT_VERSION = 4  # v4: details appear in masked form on the public scam-trends page (v3 named one college)
+CONSENT_VERSION = 5  # v5: details appear in masked form on the VIT Pune placement cell page (v4 named a public page)
+INSTITUTION_NAME = "VIT Pune"
+INDICATOR_LABELS = {"upi": "UPI ID", "email": "email address", "domain": "domain", "phone": "phone number",
+                    "telegram": "Telegram handle", "bank": "bank account"}
+SIMULATED_SUFFIX = " (simulated demo data)"
+DISPUTED_SENTENCE = "The company has disputed this, under review."
 # Reports for the same indicator must span at least this many different UTC days before they count.
 MIN_DISTINCT_DAYS = 2
 DISPUTE_ACTIVE_DAYS = 90        # an unresolved dispute affects results for this long, then lapses
@@ -48,6 +53,18 @@ PAYMENT_CONTEXT_RE = re.compile(r"\b(?:pay|payment|transfer|send|deposit|fee|acc
 
 def _utcnow():
     return datetime.now(timezone.utc)
+
+
+def include_demo() -> bool:
+    """Simulated (is_demo) rows count only when DEMO_MODE=1; otherwise they are invisible everywhere."""
+    return os.getenv("DEMO_MODE") == "1"
+
+
+def flagged_sentence(kind: str, display: str, count: int, simulated: bool, disputed: bool) -> str:
+    """Plain-language warning with the exact report count. `display` must already be the masked form."""
+    sentence = (f"This {INDICATOR_LABELS.get(kind, kind)} ({display}) has been flagged in {count} reports "
+                f"from {INSTITUTION_NAME} students{SIMULATED_SUFFIX if simulated else ''}.")
+    return sentence + (" " + DISPUTED_SENTENCE if disputed else "")
 
 
 def spans_enough_days(created_times) -> bool:
@@ -102,7 +119,7 @@ def _visible_prefix(local: str, cap: int) -> str:
 
 
 def masked(kind: str, value: str) -> str:
-    """Display form shown in the report flow and on the scam-trends page.
+    """Display form shown in the report flow, the community warning and the placement-cell page.
 
     Never the full value, except a sender domain: domain indicators are only
     extracted for non-free-mail domains, and those are shown in full."""
@@ -264,7 +281,7 @@ def _decode_token(token: str, pepper: str) -> dict:
 def issue_report_token(db: Session, indicators: list[dict], signature: list[int],
                        band: str | None = None, scam_category: str | None = None):
     """Signed, single-use token. band/scam_category (rule outputs, no text) let a consented
-    report be counted on the scam-trends dashboard."""
+    report be counted on the placement-cell dashboard."""
     current, _ = _pepper_config()
     if not current or (not signature and not indicators):
         return None, []
@@ -349,8 +366,9 @@ def _campaign_linked(db: Session, seed_reports: set, seed_type: str, seed_digest
     bridges = [b for b in bridges if (b.indicator_type, b.digest, b.key_version) not in disputed]
     if not bridges:
         return False
+    demo_filter = [] if include_demo() else [CommunityReport.is_demo.is_(False)]
     rows = db.query(CommunityIndicator.report_id, CommunityReport.created_at).join(CommunityReport).filter(
-        CommunityReport.withdrawn.is_(False), CommunityReport.is_demo.is_(False),
+        CommunityReport.withdrawn.is_(False), *demo_filter,
         CommunityReport.consent_version == CONSENT_VERSION,
         or_(*[and_(CommunityIndicator.indicator_type == b.indicator_type, CommunityIndicator.digest == b.digest,
                    CommunityIndicator.key_version == b.key_version) for b in bridges])).all()
@@ -372,6 +390,8 @@ def lookup_community(db: Session, indicators: list[dict], signature: list[int]):
     indicator_bucket_points = 0
     template_points = 0
     notes = []
+    simulated_used = False
+    demo = include_demo()
     now = _utcnow()
     for item in indicators:
         wanted = [(version, _digest(item["indicator_type"], item["normalized_value"], pepper))
@@ -381,7 +401,7 @@ def lookup_community(db: Session, indicators: list[dict], signature: list[int]):
             CommunityIndicator.indicator_type == item["indicator_type"],
             or_(*[and_(CommunityIndicator.digest == d, CommunityIndicator.key_version == v) for v, d in wanted]),
         ).all()
-        live = [m for m in matches if not m.report.is_demo and not m.report.withdrawn
+        live = [m for m in matches if (demo or not m.report.is_demo) and not m.report.withdrawn
                 and m.report.consent_version == CONSENT_VERSION]
         reports = {m.report_id for m in live}
         if not reports:
@@ -393,17 +413,19 @@ def lookup_community(db: Session, indicators: list[dict], signature: list[int]):
             or_(*[and_(CommunityDispute.digest == d, CommunityDispute.key_version == v) for v, d in wanted]),
             CommunityDispute.resolved_at.is_(None),
             CommunityDispute.created_at > active_dispute_cutoff(now)).all()
-        if disputes and not (item["indicator_type"] == "domain" and any(x.domain_verified for x in disputes)):
-            notes.append("An indicator match is disputed by the company, under review.")
         if item["indicator_type"] == "domain" and any(x.domain_verified for x in disputes):
             continue
+        disputed = bool(disputes)
         count = len(reports)
-        if count >= 10:
-            indicator_bucket_points = max(indicator_bucket_points, 40)
-            notes.append(f"This {item['indicator_type']} was reported in 10+ separate reports.")
-        elif count >= 3:
-            indicator_bucket_points = max(indicator_bucket_points, 25)
-            notes.append(f"This {item['indicator_type']} was reported in 3+ separate reports.")
+        simulated = any(m.report.is_demo for m in live)
+        display = item.get("masked") or masked(item["indicator_type"], item["normalized_value"])
+        if count >= 3:
+            # Points use the 3+ / 10+ buckets; only the wording carries the exact count.
+            indicator_bucket_points = max(indicator_bucket_points, 40 if count >= 10 else 25)
+            notes.append(flagged_sentence(item["indicator_type"], display, count, simulated, disputed))
+            simulated_used = simulated_used or simulated
+        elif disputed:
+            notes.append("An indicator match is disputed by the company, under review.")
         digests = [d for _, d in wanted]
         if LINK_MIN_SEED_REPORTS <= count < 3 and _campaign_linked(db, reports, item["indicator_type"], digests, now):
             indicator_bucket_points = max(indicator_bucket_points, LINKED_POINTS)
@@ -426,19 +448,22 @@ def lookup_community(db: Session, indicators: list[dict], signature: list[int]):
         ).all()
     } if bands else set()
     for report in db.query(CommunityReport).filter(CommunityReport.id.in_(candidate_ids), CommunityReport.withdrawn.is_(False)).all() if candidate_ids else []:
-        if report.is_demo or report.consent_version != CONSENT_VERSION:
+        if (report.is_demo and not demo) or report.consent_version != CONSENT_VERSION:
             continue
         old_signature = json.loads(report.signature)
         score = similarity(signature, old_signature)
         if score >= 0.8:
             template_points = 25
-            notes.append("This letter wording is similar to a reported scam template.")
+            notes.append("This letter wording is similar to a reported scam template"
+                         + (SIMULATED_SUFFIX if report.is_demo else "") + ".")
+            simulated_used = simulated_used or report.is_demo
             report.last_seen_at = now
             break
     db.commit()
     total_points = min(40, indicator_bucket_points + template_points)
     return {"check_name": "community_reports", "status": "fail" if total_points else "pass",
             "score": total_points, "risk_points": total_points,
+            "indicator_points": indicator_bucket_points, "simulated": simulated_used,
             "details": " ".join(dict.fromkeys(notes)) if notes else "No matching community scam reports were found."}
 
 
@@ -479,7 +504,9 @@ def purge_if_due(db: Session):
 
 def stats(db: Session):
     query = db.query(CommunityIndicator.indicator_type, CommunityIndicator.report_id, CommunityReport.created_at).join(
-        CommunityReport).filter(CommunityReport.withdrawn.is_(False), CommunityReport.is_demo.is_(False))
+        CommunityReport).filter(CommunityReport.withdrawn.is_(False))
+    if not include_demo():
+        query = query.filter(CommunityReport.is_demo.is_(False))
     by_kind: dict = {}
     for kind, report_id, created in query.all():
         entry = by_kind.setdefault(kind, {"ids": set(), "times": []})

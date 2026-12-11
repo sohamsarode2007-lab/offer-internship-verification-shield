@@ -87,15 +87,15 @@ def test_masked_preview_and_deselected_indicator_is_not_stored(db):
     assert db.query(CommunityIndicator).filter_by(digest=phone["digest"]).count() == 0
 
 
-def test_report_consent_is_required_and_only_version_four_is_valid(db):
+def test_report_consent_is_required_and_only_version_five_is_valid(db):
     token, _ = cr.issue_report_token(db, [], cr.minhash_signature("A template text has sufficient words to compare."))
     with pytest.raises(ValueError, match="consent"):
         cr.accept_report(db, token, [], False, cr.CONSENT_VERSION)
-    for obsolete in (1, 2, 3):  # v3 named a single college; it is no longer accepted
+    for obsolete in (1, 2, 3, 4):  # v4 named the public scam-trends page; v5 names the VIT Pune placement cell
         with pytest.raises(ValueError, match="consent"):
             cr.accept_report(db, token, [], True, obsolete)
-    assert cr.CONSENT_VERSION == 4
-    cr.accept_report(db, token, [], True, 4)
+    assert cr.CONSENT_VERSION == 5
+    cr.accept_report(db, token, [], True, 5)
 
 
 def test_report_token_tamper_reuse_and_expiry_are_rejected(db):
@@ -128,12 +128,21 @@ def test_indicator_thresholds_are_three_then_ten_reports(db):
     store_report(db, item)
     match = cr.lookup_community(db, [item], cr.minhash_signature("An incoming letter that does not resemble template."))
     assert match["risk_points"] == 25
-    assert "reported in 3+ separate reports" in match["details"] and "3 reports" not in match["details"]
-    for _ in range(7):
+    assert match["details"] == "This UPI ID (rky.ver•••@ybl) has been flagged in 3 reports from VIT Pune students."
+    assert "rky.verma" not in match["details"]                          # masked form only, never the raw value
+    for _ in range(6):
         store_report(db, item)
     match = cr.lookup_community(db, [item], cr.minhash_signature("An incoming letter that does not resemble template."))
+    assert match["risk_points"] == 25                                    # 9 reports: still the 3-9 bucket
+    assert "flagged in 9 reports" in match["details"]
+    store_report(db, item)
+    match = cr.lookup_community(db, [item], cr.minhash_signature("An incoming letter that does not resemble template."))
     assert match["risk_points"] == 40
-    assert "reported in 10+ separate reports" in match["details"] and "10 reports" not in match["details"]
+    assert match["details"] == "This UPI ID (rky.ver•••@ybl) has been flagged in 10 reports from VIT Pune students."
+    for _ in range(5):
+        store_report(db, item)
+    match = cr.lookup_community(db, [item], cr.minhash_signature("An incoming letter that does not resemble template."))
+    assert match["risk_points"] == 40 and "flagged in 15 reports" in match["details"]   # capped bucket, exact wording
 
 
 def test_correlated_indicator_and_template_evidence_caps_at_forty(db):
@@ -223,7 +232,8 @@ def test_dispute_keeps_indicator_scoring_with_review_note(db):
     db.commit()
     match = cr.lookup_community(db, [item], cr.minhash_signature("No matching letter wording in this document."))
     assert match["risk_points"] == 25
-    assert "disputed by the company, under review" in match["details"]
+    assert match["details"] == ("This UPI ID (rky.ver•••@ybl) has been flagged in 3 reports from VIT Pune students. "
+                                "The company has disputed this, under review.")
 
 
 def test_verified_same_domain_dispute_suppresses_domain_while_unverified_does_not(db):
@@ -308,15 +318,54 @@ def test_aggregate_stats_suppress_cells_below_five(db):
     assert cr.stats(db)["indicators"] == [{"indicator_type": "upi", "reports": 5, "suppressed": False}]
 
 
-def test_rows_marked_demo_never_count(monkeypatch, db):
+@pytest.mark.parametrize("demo_mode", [None, "0"])
+def test_simulated_rows_are_invisible_outside_demo_mode(monkeypatch, db, demo_mode):
     item = candidate()
-    monkeypatch.setenv("DEMO_MODE", "1")  # the removed demo switch has no effect
-    for _ in range(3):
+    for _ in range(5):
         store_report(db, item)
     db.query(cr.CommunityReport).update({"is_demo": True})
+    db.commit()
+    if demo_mode is None:
+        monkeypatch.delenv("DEMO_MODE", raising=False)
+    else:
+        monkeypatch.setenv("DEMO_MODE", demo_mode)
     match_signature = cr.minhash_signature("This unrelated text does not resemble any template.")
-    assert cr.lookup_community(db, [item], match_signature)["risk_points"] == 0
+    match = cr.lookup_community(db, [item], match_signature)
+    assert match["risk_points"] == 0 and match["simulated"] is False
+    assert "simulated" not in match["details"]
     assert cr.stats(db)["indicators"] == []
+
+
+def test_simulated_rows_count_in_demo_mode_and_are_always_labelled(monkeypatch, db):
+    item = candidate()
+    for _ in range(5):
+        store_report(db, item)
+    db.query(cr.CommunityReport).update({"is_demo": True})
+    db.commit()
+    monkeypatch.setenv("DEMO_MODE", "1")
+    match = cr.lookup_community(db, [item], cr.minhash_signature("This unrelated text does not resemble any template."))
+    assert match["risk_points"] == 25 and match["simulated"] is True
+    assert match["details"] == ("This UPI ID (rky.ver•••@ybl) has been flagged in 5 reports from VIT Pune students"
+                                " (simulated demo data).")
+    assert cr.stats(db)["indicators"] == [{"indicator_type": "upi", "reports": 5, "suppressed": False}]
+
+
+def test_real_and_simulated_reports_both_count_in_demo_mode(monkeypatch, db):
+    item = candidate()
+    for _ in range(4):
+        store_report(db, item)
+    first_two = [r.id for r in db.query(cr.CommunityReport).order_by(cr.CommunityReport.id).limit(2)]
+    db.query(cr.CommunityReport).filter(cr.CommunityReport.id.in_(first_two)).update(
+        {"is_demo": True}, synchronize_session=False)
+    db.commit()
+    signature = cr.minhash_signature("This unrelated text does not resemble any template.")
+    monkeypatch.setenv("DEMO_MODE", "1")
+    demo = cr.lookup_community(db, [item], signature)
+    assert "flagged in 4 reports" in demo["details"] and demo["details"].endswith("(simulated demo data).")
+    monkeypatch.delenv("DEMO_MODE")
+    real_only = cr.lookup_community(db, [item], signature)
+    assert real_only["risk_points"] == 0                     # 2 real reports: below the threshold
+    assert "simulated" not in real_only["details"]
 
 
 def test_one_days_reports_never_count_even_at_ten(db):

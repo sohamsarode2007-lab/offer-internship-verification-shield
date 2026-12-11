@@ -49,7 +49,9 @@ Offsets (subtracted, only from NON-payment points; never below the payment point
   -10  Registry match
 
 Community indicators are risk evidence only; they never satisfy the external
-verification guard. Details use threshold buckets and never expose exact counts.
+verification guard. Points use the 3+/10+ buckets above; the community check's details
+state the exact report count with the masked indicator ("flagged in N reports from VIT Pune
+students"), and say "(simulated demo data)" when simulated rows (DEMO_MODE=1 only) matched.
 Community evidence alone cannot produce a high-risk result: if it is the only
 factor pushing a score above 60 (no payment demand or failed domain, registration,
 or sender check), cap at 60 and add: "Reported by other job seekers; not enough
@@ -148,13 +150,13 @@ def _registration_fail_reason(details: str) -> str:
     return "The registration number isn't valid"
 
 
-def _community_reason(details: str) -> str:
+def _community_reason(details: str, indicator_points=None) -> str:
     parts = []
-    if "10+ separate reports" in details:
+    if indicator_points == 40 or "10+ separate reports" in details:
         parts.append("Reported in 10+ separate reports")
-    elif "3+ separate reports" in details:
+    elif indicator_points == 25 or "3+ separate reports" in details:
         parts.append("Reported in 3+ separate reports")
-    elif "linked to a wider set of reports" in details:
+    elif indicator_points == 15 or "linked to a wider set of reports" in details:
         parts.append("Appears in reports linked to a wider set of reports")
     if "similar to a reported scam template" in details:
         parts.append("the wording matches a scam letter other job seekers reported" if parts
@@ -299,7 +301,7 @@ def calculate_risk_score(
     if community_points:
         other_points += community_points
         factors.append(f"Community report signals (+{community_points:g}): {community.get('details', '')}")
-        reason(_community_reason(community.get("details") or ""), community_points)
+        reason(_community_reason(community.get("details") or "", community.get("indicator_points")), community_points)
 
     no_usable_domain = domain_status in ("not_applicable", "insufficient_information")
     if no_usable_domain and not reg_present:

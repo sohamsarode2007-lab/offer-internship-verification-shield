@@ -143,6 +143,10 @@ if os.path.isfile(frontend_index):
     assets_dir = os.path.join(frontend_dist, "assets")
     if os.path.isdir(assets_dir):
         app.mount("/assets", StaticFiles(directory=assets_dir), name="frontend_assets")
+    # Fictional sample letters (frontend/public/demo) for the VIT Pune demo walkthrough.
+    demo_dir = os.path.join(frontend_dist, "demo")
+    if os.path.isdir(demo_dir):
+        app.mount("/demo", StaticFiles(directory=demo_dir), name="frontend_demo")
 
     _public_files = {
         name: (os.path.join(frontend_dist, name), media_type)

@@ -1,9 +1,11 @@
-"""Public scam-trends dashboard: category rules and weekly k-anonymous queries.
+"""VIT Pune placement-cell dashboard: category rules and weekly k-anonymous queries.
 
-One aggregate record, "Public", created
-automatically. Every /analyze call adds one anonymous trend row (ISO week, band,
-scam category; see docs/PRIVACY_DESIGN.md). The senders table comes from consented
-community reports. Multiple colleges and a staff login are future scope.
+Single-college simulation: exactly one institution record, "VIT Pune", created
+automatically (no college codes, no API keys). Every /analyze call adds one anonymous
+trend row (ISO week, band, scam category; see docs/PRIVACY_DESIGN.md). The senders table
+comes from consented community reports. Simulated rows (is_demo, written only by
+app/services/demo_seed.py) are included only when DEMO_MODE=1, and the response then says
+"simulated": true so the page can label them. Multiple colleges and a staff login are future scope.
 """
 import re
 from datetime import date, datetime, timedelta, timezone
@@ -14,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.models.models import Institution, InstitutionObservation
 
-INSTITUTION_NAME = "Public"
+INSTITUTION_NAME = "VIT Pune"
 BANDS = ("likely legitimate", "insufficient evidence, verify manually", "high risk")
 CATEGORIES = (
     "registration_fee", "security_deposit", "training_or_kit_fee", "fake_government_scheme",
@@ -23,8 +25,14 @@ CATEGORIES = (
 
 
 def get_institution(db: Session) -> Institution:
-    """Return the single public record, creating it on first use."""
+    """Return the single VIT Pune record, creating it on first use.
+
+    A database created by an earlier build holds one row named "Public"; it is renamed in place,
+    so there is still exactly one row (migration 009's unique name constraint is unaffected)."""
     institution = db.query(Institution).order_by(Institution.id).first()
+    if institution is not None and institution.name != INSTITUTION_NAME:
+        institution.name = INSTITUTION_NAME
+        db.flush()
     if institution is None:
         # Two first requests can both see "none". The unique name makes the loser fail; it re-reads the winner's row.
         try:
@@ -38,18 +46,19 @@ def get_institution(db: Session) -> Institution:
 
 
 def record_check_observation(db: Session, band: str, scam_category: str, iso_week: str,
-                             report_id: str | None = None) -> None:
-    """One anonymous public trend row: ISO week, band and category only.
+                             report_id: str | None = None, is_demo: bool = False, is_simulated: bool = False) -> None:
+    """One anonymous VIT Pune trend row: ISO week, band and category only.
 
-    Every /analyze call records one (report_id stays NULL: not linked to anything).
+    Every /analyze call records one (report_id stays NULL: not linked to anything; is_demo False).
+    is_demo/is_simulated and report_id are set only by app/services/demo_seed.py.
     """
     if band not in BANDS:
         return
     if scam_category not in CATEGORIES:
         scam_category = "other"
     db.add(InstitutionObservation(institution_id=get_institution(db).id, report_id=report_id,
-                                  iso_week=iso_week, band=band, scam_category=scam_category, is_demo=False,
-                                  is_simulated=False))
+                                  iso_week=iso_week, band=band, scam_category=scam_category, is_demo=is_demo,
+                                  is_simulated=is_simulated))
 
 
 TREND_RETENTION_WEEKS = 104  # 24 months
@@ -60,6 +69,11 @@ def purge_old_observations(db: Session, today: date | None = None) -> int:
     cutoff = last_weeks(today, TREND_RETENTION_WEEKS + 1)[0]
     return db.query(InstitutionObservation).filter(InstitutionObservation.iso_week < cutoff).delete(
         synchronize_session=False)
+
+
+def _include_demo() -> bool:
+    from app.services.community_reports import include_demo
+    return include_demo()
 
 
 def _check(checks: list[dict], name: str) -> dict:
@@ -121,17 +135,18 @@ def last_weeks(today: date | None = None, count: int = 12) -> list[str]:
 SENDER_THRESHOLD = 3
 DISPUTED_STATUS = "disputed by the company, under review"
 SENDER_CSV_COLUMNS = ("indicator", "type", "reports", "first_week", "last_week", "most_common_category",
-                      "dispute_status")
+                      "dispute_status", "simulated")
 
 
 def top_senders(db: Session) -> list[dict]:
     """Senders (masked indicators) reported by 3+ distinct consented reports, by count.
 
-    Requires consent_version >= CONSENT_VERSION (currently 4). Only masked display
+    Requires consent_version >= CONSENT_VERSION (currently 5). Only masked display
     forms leave this function; digests are used for grouping and dispute lookup only.
     Because digests are keyed with INDICATOR_KEY_VERSION, rotating the pepper splits
     counts across key versions (reports before and after rotation do not merge here).
-    Withdrawn reports and rows marked demo never count.
+    Withdrawn reports never count. Simulated (is_demo) reports count only when DEMO_MODE=1,
+    and a sender with any simulated report is marked "simulated": true.
     """
     from collections import Counter
     from app.models.models import CommunityDispute, CommunityIndicator, CommunityReport
@@ -139,20 +154,23 @@ def top_senders(db: Session) -> list[dict]:
 
     query = db.query(CommunityIndicator.indicator_type, CommunityIndicator.digest, CommunityIndicator.key_version,
                      CommunityIndicator.report_id, CommunityIndicator.masked_display,
-                     CommunityIndicator.iso_week, CommunityIndicator.scam_category, CommunityReport.created_at).join(CommunityReport).filter(
+                     CommunityIndicator.iso_week, CommunityIndicator.scam_category, CommunityReport.created_at,
+                     CommunityReport.is_demo).join(CommunityReport).filter(
         CommunityReport.withdrawn.is_(False),
         CommunityReport.consent_version >= CONSENT_VERSION,
         CommunityIndicator.masked_display.isnot(None),
-        CommunityReport.is_demo.is_(False),
     )
+    if not _include_demo():
+        query = query.filter(CommunityReport.is_demo.is_(False))
 
     groups: dict[tuple, dict] = {}
-    for kind, digest, version, report_id, display, week, category, created in query.all():
+    for kind, digest, version, report_id, display, week, category, created, is_demo in query.all():
         group = groups.setdefault((kind, digest, version), {
             "indicator_type": kind, "indicator": display, "reports": set(), "weeks": [], "categories": Counter(),
-            "times": []})
+            "times": [], "simulated": False})
         group["reports"].add(report_id)
         group["times"].append(created)
+        group["simulated"] = group["simulated"] or bool(is_demo)
         if week:
             group["weeks"].append(week)
         if category:
@@ -177,6 +195,7 @@ def top_senders(db: Session) -> list[dict]:
             "last_week": max(group["weeks"]) if group["weeks"] else None,
             "most_common_category": category,
             "dispute_status": DISPUTED_STATUS if key in disputed else None,
+            "simulated": group["simulated"],
         })
     senders.sort(key=lambda s: (-s["reports"], s["indicator_type"], s["indicator"]))
     return senders
@@ -196,7 +215,8 @@ def senders_csv(db: Session) -> str:
     writer.writerow(SENDER_CSV_COLUMNS)
     for s in top_senders(db):
         writer.writerow([_csv_safe(s["indicator"]), s["indicator_type"], s["reports"], s["first_week"] or "",
-                         s["last_week"] or "", s["most_common_category"], s["dispute_status"] or "not disputed"])
+                         s["last_week"] or "", s["most_common_category"], s["dispute_status"] or "not disputed",
+                         "simulated demo data" if s["simulated"] else "no"])
     return out.getvalue()
 
 
@@ -244,8 +264,9 @@ def category_summary(weeks: list[str], category_counts: dict) -> list[dict]:
 
 def _weekly_counts(db: Session, institution: Institution, weeks: list[str]):
     base = [InstitutionObservation.institution_id == institution.id,
-            InstitutionObservation.iso_week.in_(weeks),
-            InstitutionObservation.is_demo.is_(False)]
+            InstitutionObservation.iso_week.in_(weeks)]
+    if not _include_demo():
+        base.append(InstitutionObservation.is_demo.is_(False))
     rows = db.query(InstitutionObservation.iso_week, InstitutionObservation.band,
         func.count(InstitutionObservation.id)).filter(*base).group_by(
             InstitutionObservation.iso_week, InstitutionObservation.band).all()
@@ -257,19 +278,33 @@ def _weekly_counts(db: Session, institution: Institution, weeks: list[str]):
     return band_counts, category_counts
 
 
+def _shows_simulated(db: Session, institution: Institution, weeks: list[str], senders: list[dict]) -> bool:
+    if not _include_demo():
+        return False
+    if any(s["simulated"] for s in senders):
+        return True
+    return db.query(InstitutionObservation.id).filter(
+        InstitutionObservation.institution_id == institution.id,
+        InstitutionObservation.iso_week.in_(weeks),
+        InstitutionObservation.is_demo.is_(True)).first() is not None
+
+
 def dashboard(db: Session, today: date | None = None) -> dict:
     institution = get_institution(db)
     db.commit()
     weeks = last_weeks(today)
     band_counts, category_counts = _weekly_counts(db, institution, weeks)
+    senders = top_senders(db)
     return {
         "institution": institution.name,
+        # True whenever any simulated row is part of what this response shows; drives the demo banner.
+        "simulated": _shows_simulated(db, institution, weeks, senders),
         "sender_threshold": SENDER_THRESHOLD,
-        "top_senders": top_senders(db),
+        "top_senders": senders,
         "weeks": weeks,
         "by_week_band": [{"week": week, "band": band, "count": _shown(band_counts.get((week, band), 0))}
                          for week in weeks for band in BANDS],
-        # Full weekly category data stays in the API and in GET /trends/weekly.csv.
+        # Full weekly category data stays in the API and in GET /placement-cell/weekly.csv.
         "by_week_category": [{"week": week, "category": category,
                               "count": _shown(category_counts.get((week, category), 0))}
                              for week in weeks for category in CATEGORIES],
