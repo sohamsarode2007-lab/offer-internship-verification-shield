@@ -653,8 +653,8 @@ Status: **open** = not reviewed yet.
       `masked()` gives `careerd•••@ybl` (first 7 characters). `masked()` was kept unchanged.
     - **"Why" row and complaint summary keep buckets** ("Reported in 3+ separate reports"); only the check details
       give the exact count.
-    - **`/demo/*.txt` sample letters ship in every frontend build** (from `frontend/public/demo/`) and the backend
-      serves them at `/demo/` when `frontend/dist/demo` exists, with or without `DEMO_MODE`.
+    - ~~`/demo/*.txt` sample letters ship in every frontend build~~: superseded by #80 (removed; letters are
+      bundled into the `VITE_DEMO=1` build only).
     - ~~No synthetic registry or demo DNS fixtures~~ and ~~no PDF for the gmail placement-desk letter~~: superseded
       by #79.
     - **On phones the senders table keeps a 680px minimum width** and scrolls sideways instead of wrapping each column.
@@ -678,3 +678,19 @@ Status: **open** = not reviewed yet.
       so the CI-only OCR robustness test does not cover them.
     - **Link-check allowance during a demo.** Link lookups share an hourly per-connection allowance; after many
       checks in an hour the result says link checks were skipped. Seen while taking the demo screenshots.
+
+80. **One-click demo letters picker (open, needs your review).**
+    - **Only in a `VITE_DEMO=1` build.** The picker and the letter texts are bundled from `fixtures/demo` with
+      `import.meta.glob(..., '?raw')`; a normal build contains neither (`frontend/src/build.test.ts` builds both ways).
+      To keep normal builds free of letter text, `frontend/public/demo/` and the backend's `/demo` mount were removed.
+    - **`run_demo` rebuilds `frontend/dist` with `VITE_DEMO=1` on every start** (a few seconds). Afterwards that dist is
+      a demo build: `scripts/run_local.ps1` or anything else serving `frontend/dist` shows the picker until the next
+      normal `npm run build`.
+    - **The picker also sits at the top of the result page**, so letters can be run back to back; a click clears the
+      shown result and returns to the check page with the new letter while it runs.
+    - **Number keys 1–8** are ignored in text fields, with Ctrl/Alt/Meta, while a check runs and while a dialog is open.
+    - **A demo click waits for `/config`** before checking, so link and web lookups follow the same default as pressing
+      "Check offer" (the pre-ticked box).
+    - **Playwright now runs the backend through `scripts/run_demo_server.py` with the fictional register**, as run_demo
+      does, and serves the demo build on a second Vite server (port 5174) for `demo.spec.ts`; `app.spec.ts` stays on
+      the normal build. In CI this needs live DNS for every name except the 5 fictional domains.

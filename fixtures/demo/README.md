@@ -25,11 +25,15 @@ The script needs `.venv` (Python 3.11 with `requirements-dev.txt`) and npm on PA
 in `data/demo/indicator_pepper.txt` on first run, loads the fictional company register
 (`tests/fixtures/offers/company_registry.csv`, 13 made-up companies) into `data/demo_registry.sqlite3`
 and points `MCA_DB_PATH` at it, seeds the simulated reports and checks with
-`scripts/seed_demo_reports.py` (safe to repeat), builds the frontend if `frontend/dist` is missing,
-and starts one server for the API and website with `scripts/run_demo_server.py`. `data/demo/` and
-`*.sqlite3` are git-ignored; delete `data/demo/` to start fresh (simulated reports are dated relative
-to the day they are first seeded). If you add letters, delete `frontend/dist` so the next run
-rebuilds it and serves them at `/demo/`.
+`scripts/seed_demo_reports.py` (safe to repeat), builds the frontend with `VITE_DEMO=1` on every
+run (this adds the demo letters picker), and starts one server for the API and website with
+`scripts/run_demo_server.py`. `data/demo/` and `*.sqlite3` are git-ignored; delete `data/demo/` to
+start fresh (simulated reports are dated relative to the day they are first seeded).
+
+The demo build bundles the letter texts from this folder (`frontend/src/demoLetters.ts`), so a click
+needs no network fetch and the texts cannot drift from these files. A normal build (no `VITE_DEMO`)
+contains neither the picker nor any letter text; `frontend/src/build.test.ts` checks both builds.
+After running the demo, `frontend/dist` is a demo build until the next normal `npm run build`.
 
 `scripts/run_demo_server.py` prints "DEMO: fixed DNS answers for 5 fictional .example domains; all
 other lookups are live." Only `emberlakeanalytics.example`, `brightpathedtech.example`,
@@ -41,8 +45,23 @@ audience the companies are fictional.
 
 ## Demo order
 
-Paste each letter's text (the same files are served at `/demo/<file>.txt`), or upload the PDF.
-Scores are locked by `tests/test_demo_letter_scores.py`.
+On the check page, under the text box, **Demo letters (fictional)** has one button per letter: one
+click fills in the letter, runs the check and shows the result; click the next button to run the
+next letter (the old result is cleared first). Keys **1–8** run the numbered letters when the cursor
+is not in a text field. You can still paste a letter's text or upload its PDF. Scores are locked by
+`tests/test_demo_letter_scores.py`.
+
+| Key | Button |
+|---|---|
+| 1 | Emberlake: genuine offer |
+| 2 | Kothrud: small firm on Gmail |
+| 3 | Tarnwick: struck-off company |
+| 4 | Halvorn: borrowed CIN |
+| 5 | Fake IIT placement cell |
+| 6 | Emberlake HR Desk: lookalike |
+| 7 | Government scheme fee |
+| 8 | Placement desk on Gmail |
+| More | Quillmere genuine, Corvane UPI deposit, Telegram task job, BrightPath startup |
 
 | # | Letter | Score | Story |
 |---|---|---|---|

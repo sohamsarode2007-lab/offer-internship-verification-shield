@@ -41,10 +41,17 @@ Desktop:
 │ │                                       │  │ Original email verifies   │ │
 │ │                                       │  │ who sent the offer.       │ │
 │ └──────────────────────────────────────┘  └───────────────────────────┘ │
+│ Demo letters (fictional)                         (VITE_DEMO=1 build only) │
+│ [1 Emberlake: genuine offer] [2 Kothrud: small firm on Gmail] [3 …] … [8] │
+│ More [Quillmere genuine] [Corvane UPI deposit] [Telegram…] [BrightPath…]  │
+│ All companies in these letters are fictional.                             │
 │ [Check offer]  We don't store your offer or personal details.             │
-│ Try a sample: [Company offer] [Government scheme] [Internship offer]      │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
+Demo letters picker: only in a `VITE_DEMO=1` build. One click fills the text box, runs the check and shows the
+result; the same row sits at the top of the result page so letters can be run back to back, and the old result is
+cleared before the next check starts. Buttons are disabled while a check runs. Keys 1–8 run the numbered letters
+when focus is not in a text field. Buttons use the secondary style with 44px targets and wrap on a phone.
 Mobile (360px):
 ```text
 ┌──────────────────────────────┐
@@ -59,10 +66,12 @@ Mobile (360px):
 │ .eml sender-verification tip│
 │ Gmail download instructions │
 │ [Unused                    ]│
+│ Demo letters (demo build)    │
+│ [1 Emberlake: genuine offer] │
+│ [2 Kothrud: small firm …]    │
+│ … buttons wrap …             │
 │ [Check offer               ]│
 │ Privacy line                 │
-│ Try a sample:                │
-│ [Sample] [Sample]            │
 └──────────────────────────────┘
 ```
 

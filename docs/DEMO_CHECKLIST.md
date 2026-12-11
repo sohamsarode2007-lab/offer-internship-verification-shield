@@ -19,7 +19,8 @@ VIT Pune placement cell (simulated data; see `fixtures/demo/README.md`):
       seeds the simulated reports) and confirm it prints "DEMO: fixed DNS answers for 5 fictional .example domains;
       all other lookups are live."
 
-Demo order (paste each `fixtures/demo/<letter>.txt`; scores locked by `tests/test_demo_letter_scores.py`):
+Demo order (click the numbered **Demo letters (fictional)** buttons, or press keys 1–8 with the cursor outside the
+text box; scores locked by `tests/test_demo_letter_scores.py`):
 
 - [ ] 1. `legit_emberlake` (0, "No red flags found"): a genuine offer.
 - [ ] 2. `demo_kothrud_gmail_small_firm` (50, insufficient evidence): a genuine small firm on Gmail, verify rather
@@ -31,15 +32,16 @@ Demo order (paste each `fixtures/demo/<letter>.txt`; scores locked by `tests/tes
 - [ ] 7. `scam_fake_govt_scheme_fee` (100, high risk): fee, 24-hour deadline, Gmail.
 - [ ] 8. `scam_gmail_placement_desk` (100, high risk): fee, flagged in 12 reports.
 - [ ] 9. Placement cell page: the reported senders.
-- [ ] Extras if time allows: `demo_quillmere_genuine` (0), `scam_shared_upi_corvane` (100), `demo_telegram_task_job`
-      (100), `legit_brightpath_young_startup` (31).
+- [ ] Extras if time allows (the **More** buttons): `demo_quillmere_genuine` (0), `scam_shared_upi_corvane` (100),
+      `demo_telegram_task_job` (100), `legit_brightpath_young_startup` (31).
+- [ ] Confirm a normal build has no picker: `scripts/run_local.ps1` shows no "Demo letters (fictional)" row.
 
 Checks on the simulated reports:
 
-- [ ] Paste `fixtures/demo/scam_shared_upi_corvane.txt`; confirm High risk and, directly under "Reports from other
+- [ ] Click **Corvane UPI deposit** (More); confirm High risk and, directly under "Reports from other
       job seekers", "This UPI ID (careerd•••@ybl) has been flagged in 6 reports from VIT Pune students (simulated
       demo data)."
-- [ ] Paste `fixtures/demo/scam_gmail_placement_desk.txt`; confirm the email warning with 12 reports.
+- [ ] Click **8 Placement desk on Gmail**; confirm the email warning with 12 reports.
 - [ ] Open **Placement cell**; confirm the "Demo data: ... not real student reports." banner, the "Simulated" tags,
       the disputed sender, and that the 2-report sender (at `talentbridge-jobs.example`) is absent.
 - [ ] Click **Export warning list**; confirm the CSV has masked values only and says `simulated demo data`.
