@@ -16,10 +16,14 @@ const capture = (page: Page, testInfo: TestInfo, name: string) => {
   return page.screenshot({ path: path.join(dir, `${name}-${testInfo.project.name}.png`), animations: 'disabled', fullPage: true })
 }
 
+// This file runs against the demo build (VITE_DEMO=1, see playwright.config.ts).
+test.use({ baseURL: 'http://127.0.0.1:5174' })
+
+const lf = (s: string) => s.replace(/\r\n/g, '\n')
+const fixture = (file: string) => lf(readFileSync(path.join(root, 'fixtures', 'demo', file), 'utf8'))
+
 async function checkSample(page: Page, file: string) {
-  const lf = (s: string) => s.replace(/\r\n/g, '\n').trim()
-  const text = lf(await (await page.request.get(`/demo/${file}`)).text())
-  expect(text).toBe(lf(readFileSync(path.join(root, 'fixtures', 'demo', file), 'utf8')))
+  const text = fixture(file).trim()
   await page.goto('/')
   await page.getByLabel('Paste offer text').fill(text)
   await page.getByRole('button', { name: 'Check offer' }).click()
@@ -67,20 +71,39 @@ test('the gmail placement-desk letter warns with the exact report count', async 
   await capture(page, testInfo, 'vit-result-email-warning')
 })
 
-const DEMO_LETTERS = [
-  'legit_emberlake', 'demo_kothrud_gmail_small_firm', 'registry_struck_off_tarnwick', 'registry_cin_mismatch_halvorn',
-  'demo_fake_iit_placement', 'demo_emberlake_lookalike_bank', 'scam_fake_govt_scheme_fee', 'scam_gmail_placement_desk',
-  'demo_quillmere_genuine', 'scam_shared_upi_corvane', 'demo_telegram_task_job', 'legit_brightpath_young_startup',
-  'registry_name_match_quillmere',
-]
+/** Clicks a demo-letter button while holding back the /analyze response, checks the loading state, then releases it. */
+async function pickWhileHeld(page: Page, label: string, stem: string, oldVerdict: string | null) {
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/analyze', async route => { await held; await route.continue() })
+  await page.getByRole('region', { name: 'Demo letters (fictional)' }).getByRole('button', { name: label, exact: true }).click()
+  await expect(page.getByRole('button', { name: /Checking/ })).toBeVisible()
+  if (oldVerdict) await expect(page.getByRole('heading', { name: oldVerdict, level: 1 })).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 1, name: /No red flags found|Insufficient evidence|High risk/ })).toHaveCount(0)
+  expect(lf(await page.getByLabel('Paste offer text').inputValue())).toBe(fixture(`${stem}.txt`))
+  const answered = page.waitForResponse(response => response.url().endsWith('/analyze'))
+  release()
+  await answered
+  await page.unroute('**/analyze')
+}
 
-test('every demo letter is served at /demo/ exactly as in fixtures/demo', async ({ page }) => {
-  const lf = (s: string) => s.replace(/\r\n/g, '\n').trim()
-  for (const stem of DEMO_LETTERS) {
-    const response = await page.request.get(`/demo/${stem}.txt`)
-    expect(response.ok(), stem).toBe(true)
-    expect(lf(await response.text()), stem).toBe(lf(readFileSync(path.join(root, 'fixtures', 'demo', `${stem}.txt`), 'utf8')))
-  }
+test('demo letters: buttons 1, 7 and 6 each run in one click and no old verdict lingers', async ({ page }) => {
+  await page.goto('/')
+  const picker = page.getByRole('region', { name: 'Demo letters (fictional)' })
+  await expect(picker.getByText('All companies in these letters are fictional.')).toBeVisible()
+
+  await pickWhileHeld(page, 'Emberlake: genuine offer', 'legit_emberlake', null)
+  await expect(page.getByRole('heading', { name: 'No red flags found', level: 1 })).toBeVisible()
+  await expect(page.getByText('0 / 100', { exact: true })).toBeVisible()
+
+  await pickWhileHeld(page, 'Government scheme fee', 'scam_fake_govt_scheme_fee', 'No red flags found')
+  await expect(page.getByRole('heading', { name: 'High risk', level: 1 })).toBeVisible()
+  await expect(page.getByText('100 / 100', { exact: true })).toBeVisible()
+
+  await pickWhileHeld(page, 'Emberlake HR Desk: lookalike', 'demo_emberlake_lookalike_bank', 'High risk')
+  await expect(page.getByRole('heading', { name: 'High risk', level: 1 })).toBeVisible()
+  await expect(page.getByText('95 / 100', { exact: true })).toBeVisible()
+  await expect(page.getByText(/flagged in 5 reports/)).toBeVisible()
 })
 
 test('the old /dashboard address opens the placement cell', async ({ page }) => {

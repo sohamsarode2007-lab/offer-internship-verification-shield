@@ -11,7 +11,7 @@ const baseEnv = {
   // run-e2e.mjs seeds simulated VIT Pune reports; they are visible (and labelled) only in demo mode.
   DEMO_MODE: '1',
   RATE_LIMIT: '100/minute',
-  ALLOWED_ORIGINS: 'http://localhost:5173,http://127.0.0.1:5173',
+  ALLOWED_ORIGINS: 'http://localhost:5173,http://127.0.0.1:5173,http://127.0.0.1:5174',
   LINK_LOOKUPS: '0',
   INFRA_AGE_LOOKUPS: '0',
   CAREERS_PAGE_LOOKUPS: '0',
@@ -42,7 +42,9 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `${process.env.PYTHON ?? (process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : 'python')} -m uvicorn app.main:app --host 127.0.0.1 --port 8000`,
+      // As in run_demo: fixed DNS answers for the 5 fictional company domains only, plus the fictional
+      // company register (MCA_DB_PATH, set by run-e2e.mjs).
+      command: `${process.env.PYTHON ?? (process.platform === 'win32' ? '.venv\\Scripts\\python.exe' : 'python')} scripts/run_demo_server.py --host 127.0.0.1 --port 8000`,
       cwd: '..',
       url: 'http://127.0.0.1:8000/health',
       reuseExistingServer: false,
@@ -54,7 +56,15 @@ export default defineConfig({
       url: 'http://127.0.0.1:5173',
       reuseExistingServer: false,
       timeout: 60_000,
-      env: { ...process.env, VITE_API_URL: '' },
+      env: { ...process.env, VITE_API_URL: '', VITE_DEMO: '' },
+    },
+    {
+      // Demo build (VITE_DEMO=1, demo letters picker) for demo.spec.ts.
+      command: 'npx vite --host 127.0.0.1 --port 5174 --strictPort',
+      url: 'http://127.0.0.1:5174',
+      reuseExistingServer: false,
+      timeout: 60_000,
+      env: { ...process.env, VITE_API_URL: '', VITE_DEMO: '1' },
     },
   ],
 })

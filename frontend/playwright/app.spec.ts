@@ -9,6 +9,7 @@ test('check an offer, report it, withdraw, dispute, and public pages', async ({ 
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Check an offer before you pay anything.' })).toBeVisible()
   await expect(page.getByText('Try a sample:')).toHaveCount(0)            // no sample buttons outside a demo build
+  await expect(page.getByText('Demo letters (fictional)')).toHaveCount(0)  // no demo letters picker either
   await expect(page.getByText(/Choose up to 5 files \(PDF, image or \.txt\), or one \.eml/)).toBeVisible()
 
   await page.getByLabel('Paste offer text').fill(SCAM)

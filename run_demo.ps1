@@ -40,18 +40,17 @@ Write-Host '[run_demo] Seeding simulated VIT Pune reports...'
 & $python scripts\seed_demo_reports.py
 if ($LASTEXITCODE -ne 0) { throw 'Seeding simulated reports failed.' }
 
-# --- Frontend build (only when missing) ----------------------------------------
-if (-not (Test-Path 'frontend\dist\index.html')) {
-    if (-not (Test-Path 'frontend\node_modules')) {
-        Write-Host '[run_demo] Installing frontend dependencies...'
-        npm --prefix frontend ci
-        if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
-    }
-    Write-Host '[run_demo] Building the frontend...'
-    $env:VITE_API_URL = ''
-    npm --prefix frontend run build
-    if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
+# --- Frontend demo build (every run; VITE_DEMO=1 adds the demo letters picker) ---
+if (-not (Test-Path 'frontend\node_modules')) {
+    Write-Host '[run_demo] Installing frontend dependencies...'
+    npm --prefix frontend ci
+    if ($LASTEXITCODE -ne 0) { throw 'npm ci failed.' }
 }
+Write-Host '[run_demo] Building the frontend with the demo letters picker...'
+$env:VITE_API_URL = ''
+$env:VITE_DEMO = '1'
+npm --prefix frontend run build
+if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' }
 
 # --- One server: API + frontend/dist ---------------------------------------------
 Write-Host ''

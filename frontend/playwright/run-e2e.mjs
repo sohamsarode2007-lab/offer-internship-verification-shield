@@ -20,6 +20,16 @@ const seed = spawnSync(python, [path.join('scripts', 'seed_demo_reports.py')], {
 if (seed.error) throw seed.error
 if (seed.status !== 0) throw new Error('Seeding the simulated VIT Pune reports failed')
 
+// The fictional company register run_demo loads (13 made-up companies), in a fresh e2e copy.
+const registryPath = path.join(frontend, 'e2e-registry.sqlite3')
+if (existsSync(registryPath)) rmSync(registryPath)
+const registry = spawnSync(python, [path.join('scripts', 'load_mca_master.py'), path.join('tests', 'fixtures', 'offers', 'company_registry.csv'), '--db', registryPath], {
+  cwd: path.resolve(frontend, '..'), stdio: 'inherit',
+})
+if (registry.error) throw registry.error
+if (registry.status !== 0) throw new Error('Loading the fictional company register failed')
+process.env.MCA_DB_PATH = registryPath
+
 const playwrightCli = path.join(frontend, 'node_modules', 'playwright', 'cli.js')
 const result = spawnSync(process.execPath, [playwrightCli, 'test', '--config', 'playwright.config.ts'], { cwd: frontend, env: process.env, stdio: 'inherit' })
 if (result.error) throw result.error

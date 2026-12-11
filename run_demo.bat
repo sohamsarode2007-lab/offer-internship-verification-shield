@@ -49,18 +49,17 @@ echo [run_demo] Seeding simulated VIT Pune reports...
 "%PY%" scripts\seed_demo_reports.py
 if errorlevel 1 ( echo [run_demo] ERROR: seeding simulated reports failed. & exit /b 1 )
 
-rem --- Frontend build (only when missing) --------------------------------------
-if not exist "frontend\dist\index.html" (
-  if not exist "frontend\node_modules" (
-    echo [run_demo] Installing frontend dependencies...
-    call npm --prefix frontend ci
-    if errorlevel 1 ( echo [run_demo] ERROR: npm ci failed. & exit /b 1 )
-  )
-  echo [run_demo] Building the frontend...
-  set "VITE_API_URL="
-  call npm --prefix frontend run build
-  if errorlevel 1 ( echo [run_demo] ERROR: frontend build failed. & exit /b 1 )
+rem --- Frontend demo build (every run; VITE_DEMO=1 adds the demo letters picker) -
+if not exist "frontend\node_modules" (
+  echo [run_demo] Installing frontend dependencies...
+  call npm --prefix frontend ci
+  if errorlevel 1 ( echo [run_demo] ERROR: npm ci failed. & exit /b 1 )
 )
+echo [run_demo] Building the frontend with the demo letters picker...
+set "VITE_API_URL="
+set "VITE_DEMO=1"
+call npm --prefix frontend run build
+if errorlevel 1 ( echo [run_demo] ERROR: frontend build failed. & exit /b 1 )
 
 rem --- One server: API + frontend/dist ----------------------------------------
 echo.
