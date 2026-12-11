@@ -655,9 +655,26 @@ Status: **open** = not reviewed yet.
       give the exact count.
     - **`/demo/*.txt` sample letters ship in every frontend build** (from `frontend/public/demo/`) and the backend
       serves them at `/demo/` when `frontend/dist/demo` exists, with or without `DEMO_MODE`.
-    - **No synthetic registry or demo DNS fixtures.** `run_demo` no longer loads the synthetic company master or
-      `DEMO_FIXTURE_DOMAINS` (that code is not in the app); `.example` domains fail the live DNS check, so the
-      legitimate sample letters do not score as likely legitimate in the demo.
-    - **No PDF for the gmail placement-desk letter**; `scripts/make_demo_pdfs.py` was not restored.
+    - ~~No synthetic registry or demo DNS fixtures~~ and ~~no PDF for the gmail placement-desk letter~~: superseded
+      by #79.
     - **On phones the senders table keeps a 680px minimum width** and scrolls sideways instead of wrapping each column.
     - **`/trends/*` kept as aliases** of `/placement-cell/*`, hidden from the OpenAPI schema.
+
+79. **Demo letters, fixed demo DNS and the fictional company register in run_demo (open, needs your review).**
+    - **Fixed DNS answers in the demo server.** `scripts/run_demo_server.py` patches the resolver in-process so only
+      the 5 fictional company domains answer MX/SPF/DMARC and report no registration date; every other lookup is live.
+      The patch lives in a script, not in the app, so the app itself has no demo-DNS code path. It prints a banner on
+      the console, but the website does not say these domains' answers are fixed.
+    - **The fictional register is loaded unlabelled.** As requested, `tests/fixtures/offers/company_registry.csv` is
+      loaded without the SYNTHETIC label, so the site shows ordinary register wording ("Company registry match",
+      "MCA registry pass" in the "Why" row, `registry_source: mca_csv`) for made-up companies. The presenter has to
+      say the companies are fictional. Reverse by loading with a synthetic marker and showing it on the result.
+    - **Scores locked by test.** `tests/test_demo_letter_scores.py` asserts band and score for the 12 letters under the
+      demo's DNS, register and seeded reports. The values were given by the owner; each matched on the first run, in
+      tests and against the running demo.
+    - **New PDFs and the header size.** `scripts/make_demo_pdfs.py` (restored) writes only missing PDFs unless
+      `--force`, and now shrinks a header line that does not fit to the largest 0.5 pt step that does (15 pt for the
+      IIT letter). The 7 existing PDFs regenerate byte-identically. The new PDFs are not in `tests/fixtures/offers`,
+      so the CI-only OCR robustness test does not cover them.
+    - **Link-check allowance during a demo.** Link lookups share an hourly per-connection allowance; after many
+      checks in an hour the result says link checks were skipped. Seen while taking the demo screenshots.

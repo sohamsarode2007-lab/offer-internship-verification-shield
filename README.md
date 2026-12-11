@@ -167,7 +167,10 @@ requests per minute.
 
 With `DEMO_MODE=1`, `run_demo.bat` / `run_demo.ps1` seed 53 simulated reports
 for 10 fictional senders and 500 simulated checks (see
-[fixtures/demo/README.md](fixtures/demo/README.md)). They are flagged demo and
+[fixtures/demo/README.md](fixtures/demo/README.md) for the letters and the demo order).
+They also load a fictional company register and start `scripts/run_demo_server.py`,
+which gives fixed DNS answers to 5 fictional `.example` company domains only; every
+other lookup is live. They are flagged demo and
 are invisible without `DEMO_MODE=1`. When they are shown, the dashboard API
 returns `"simulated": true`, the page shows "Demo data: the reports on this page
 are simulated for the VIT Pune pilot. They are not real student reports.", each

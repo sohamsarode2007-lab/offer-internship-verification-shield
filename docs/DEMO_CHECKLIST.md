@@ -15,7 +15,27 @@
 
 VIT Pune placement cell (simulated data; see `fixtures/demo/README.md`):
 
-- [ ] Start the demo with `run_demo.bat` or `run_demo.ps1` (sets `DEMO_MODE=1` and seeds the simulated reports).
+- [ ] Start the demo with `run_demo.bat` or `run_demo.ps1` (sets `DEMO_MODE=1`, loads the fictional company register,
+      seeds the simulated reports) and confirm it prints "DEMO: fixed DNS answers for 5 fictional .example domains;
+      all other lookups are live."
+
+Demo order (paste each `fixtures/demo/<letter>.txt`; scores locked by `tests/test_demo_letter_scores.py`):
+
+- [ ] 1. `legit_emberlake` (0, "No red flags found"): a genuine offer.
+- [ ] 2. `demo_kothrud_gmail_small_firm` (50, insufficient evidence): a genuine small firm on Gmail, verify rather
+      than accuse.
+- [ ] 3. `registry_struck_off_tarnwick` (31, insufficient evidence; upload the PDF): the company is struck off.
+- [ ] 4. `registry_cin_mismatch_halvorn` (31, insufficient evidence): the CIN belongs to another company.
+- [ ] 5. `demo_fake_iit_placement` (75, high risk): no money asked, but it pretends to be a college.
+- [ ] 6. `demo_emberlake_lookalike_bank` (95, high risk): copies a genuine company's name to get bank details.
+- [ ] 7. `scam_fake_govt_scheme_fee` (100, high risk): fee, 24-hour deadline, Gmail.
+- [ ] 8. `scam_gmail_placement_desk` (100, high risk): fee, flagged in 12 reports.
+- [ ] 9. Placement cell page: the reported senders.
+- [ ] Extras if time allows: `demo_quillmere_genuine` (0), `scam_shared_upi_corvane` (100), `demo_telegram_task_job`
+      (100), `legit_brightpath_young_startup` (31).
+
+Checks on the simulated reports:
+
 - [ ] Paste `fixtures/demo/scam_shared_upi_corvane.txt`; confirm High risk and, directly under "Reports from other
       job seekers", "This UPI ID (careerd•••@ybl) has been flagged in 6 reports from VIT Pune students (simulated
       demo data)."
