@@ -669,7 +669,7 @@ Status: **open** = not reviewed yet.
       loaded without the SYNTHETIC label, so the site shows ordinary register wording ("Company registry match",
       "MCA registry pass" in the "Why" row, `registry_source: mca_csv`) for made-up companies. The presenter has to
       say the companies are fictional. Reverse by loading with a synthetic marker and showing it on the result.
-    - **Scores locked by test.** `tests/test_demo_letter_scores.py` asserts band and score for the 12 letters under the
+    - **Scores locked by test.** `tests/test_demo_letter_scores.py` asserts band and score for the 12 letters (13 since #81) under the
       demo's DNS, register and seeded reports. The values were given by the owner; each matched on the first run, in
       tests and against the running demo.
     - **New PDFs and the header size.** `scripts/make_demo_pdfs.py` (restored) writes only missing PDFs unless
@@ -677,7 +677,9 @@ Status: **open** = not reviewed yet.
       IIT letter). The 7 existing PDFs regenerate byte-identically. The new PDFs are not in `tests/fixtures/offers`,
       so the CI-only OCR robustness test does not cover them.
     - **Link-check allowance during a demo.** Link lookups share an hourly per-connection allowance; after many
-      checks in an hour the result says link checks were skipped. Seen while taking the demo screenshots.
+      checks in an hour the result says link checks were skipped. Seen while taking the demo screenshots. Changed by
+      #81 (run_demo sets `LINK_CHECKS_PER_HOUR=500`).
+    - The fixed-DNS rule above ("every other lookup is live") was narrowed by #81.
 
 80. **One-click demo letters picker (open, needs your review).**
     - **Only in a `VITE_DEMO=1` build.** The picker and the letter texts are bundled from `fixtures/demo` with
@@ -693,4 +695,21 @@ Status: **open** = not reviewed yet.
       "Check offer" (the pre-ticked box).
     - **Playwright now runs the backend through `scripts/run_demo_server.py` with the fictional register**, as run_demo
       does, and serves the demo build on a second Vite server (port 5174) for `demo.spec.ts`; `app.spec.ts` stays on
-      the normal build. In CI this needs live DNS for every name except the 5 fictional domains.
+      the normal build. In CI this needs live DNS for every name except the 5 fictional domains (since #81: every
+      non-`.example` name).
+
+81. **Demo `.example` names answer NXDOMAIN in the demo server (open, needs your review).**
+    - **Why it changed.** On a network whose resolver timed out or returned no nameservers, the live lookup for
+      `emberlake-hr-desk.example` failed instead of answering NXDOMAIN, the domain check became
+      "insufficient_information" and `demo_emberlake_lookalike_bank` scored 60 instead of 95.
+    - **What `scripts/run_demo_server.py` does now.** The 5 fictional company domains keep their fixed answers; every
+      other `.example` name (and its `_dmarc.` record) raises NXDOMAIN without a network call (RFC 2606 reserves
+      `.example`, so this is the real answer); WHOIS/RDAP return None for every `.example` name without a network
+      call. Every non-`.example` name stays live. App code is unchanged.
+    - **Link-check allowance.** `run_demo.bat` / `run_demo.ps1` set `LINK_CHECKS_PER_HOUR=500` for the demo process
+      only, so a demo run does not hit "Link checks were skipped because this connection has used its hourly
+      allowance". The app default (5) is unchanged.
+    - **13th letter scored.** `registry_name_match_quillmere` was added to `tests/test_demo_letter_scores.py` as
+      likely legitimate, 0 (derived by hand: registry match Active −10, domain passes −10, no risk points, identity
+      guard met), so all 13 letters in `fixtures/demo` are locked. `tests/test_demo_letters_bad_network.py` runs all
+      13 through `install_demo_dns()` with every live DNS query timing out.

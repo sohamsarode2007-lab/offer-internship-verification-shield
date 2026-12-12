@@ -5,7 +5,8 @@ is NXDOMAIN), the fictional company register is loaded, and the simulated VIT Pu
 seeded with DEMO_MODE=1. Every company, person and address in the letters is fictional.
 
 Point breakdowns (risk_scoring.py docstring):
-  legit_emberlake / demo_quillmere_genuine: registry match Active, domain passes -> 0
+  legit_emberlake / demo_quillmere_genuine / registry_name_match_quillmere: registry match Active,
+    domain passes -> 0
   demo_kothrud_gmail_small_firm: free mailbox +30, no GSTIN/CIN/LLPIN +20 -> 50
   registry_struck_off_tarnwick / registry_cin_mismatch_halvorn: registry fail +25, domain pass -10,
     raised to 31 by the likely-legitimate guard -> 31
@@ -31,6 +32,7 @@ LEGIT, VERIFY, HIGH = "likely legitimate", "insufficient evidence, verify manual
 CASES = [
     ("legit_emberlake", LEGIT, 0.0),
     ("demo_quillmere_genuine", LEGIT, 0.0),
+    ("registry_name_match_quillmere", LEGIT, 0.0),
     ("demo_kothrud_gmail_small_firm", VERIFY, 50.0),
     ("registry_struck_off_tarnwick", VERIFY, 31.0),
     ("registry_cin_mismatch_halvorn", VERIFY, 31.0),

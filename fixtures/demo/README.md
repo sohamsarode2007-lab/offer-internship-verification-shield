@@ -35,11 +35,15 @@ needs no network fetch and the texts cannot drift from these files. A normal bui
 contains neither the picker nor any letter text; `frontend/src/build.test.ts` checks both builds.
 After running the demo, `frontend/dist` is a demo build until the next normal `npm run build`.
 
-`scripts/run_demo_server.py` prints "DEMO: fixed DNS answers for 5 fictional .example domains; all
-other lookups are live." Only `emberlakeanalytics.example`, `brightpathedtech.example`,
-`quillmeresoftware.example`, `tarnwicklogistics.example` and `halvornfintech.example` answer MX, SPF
-and DMARC (and report no registration date). Every other name goes to the real resolver, so a scam
-letter's made-up domain still does not exist. The fictional register is loaded as an ordinary
+`scripts/run_demo_server.py` prints "DEMO: fixed DNS answers for 5 fictional .example domains; every
+other .example domain answers 'does not exist'; all other lookups are live." Only
+`emberlakeanalytics.example`, `brightpathedtech.example`, `quillmeresoftware.example`,
+`tarnwicklogistics.example` and `halvornfintech.example` answer MX, SPF and DMARC. Every other
+`.example` name (such as a scam letter's made-up domain) answers "does not exist" (NXDOMAIN) without a
+network lookup, so a slow or filtering network cannot change a letter's score. WHOIS/RDAP report no
+registration date for any `.example` name. Every non-`.example` name goes to the real resolver.
+`run_demo` also sets `LINK_CHECKS_PER_HOUR=500` for the demo process, so repeated letters are not cut off
+by the hourly link-check allowance. The fictional register is loaded as an ordinary
 company list (not labelled synthetic), so its matches read like any register match: tell your
 audience the companies are fictional.
 
