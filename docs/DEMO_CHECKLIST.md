@@ -17,7 +17,7 @@ VIT Pune placement cell (simulated data; see `fixtures/demo/README.md`):
 
 - [ ] Start the demo with `run_demo.bat` or `run_demo.ps1` (sets `DEMO_MODE=1`, loads the fictional company register,
       seeds the simulated reports) and confirm it prints "DEMO: fixed DNS answers for 5 fictional .example domains;
-      all other lookups are live."
+      every other .example domain answers 'does not exist'; all other lookups are live."
 
 Demo order (click the numbered **Demo letters (fictional)** buttons, or press keys 1–8 with the cursor outside the
 text box; scores locked by `tests/test_demo_letter_scores.py`):

@@ -1,9 +1,10 @@
 """Start the demo server (API + built frontend) with fixed DNS answers for 5 fictional company domains.
 
 Only these reserved .example domains answer MX, SPF and DMARC, the same answers as make_fixture_dns in
-tests/conftest.py, and report no registration date (WHOIS/RDAP return None for them). Every other
-name goes to the real resolver and the real WHOIS/RDAP lookups, so a scam letter's made-up domain
-still does not exist. Run by run_demo.bat / run_demo.ps1 after the demo environment is set.
+tests/conftest.py. Every other .example name (and its _dmarc. record) is NXDOMAIN without a network
+call: .example is reserved by RFC 2606 and never exists. WHOIS/RDAP return None for every .example
+name without a network call. Every non-.example name goes to the real resolver and the real
+WHOIS/RDAP lookups. Run by run_demo.bat / run_demo.ps1 after the demo environment is set.
 
 Usage (from the project root):
     .\\.venv\\Scripts\\python.exe scripts\\run_demo_server.py [--host 127.0.0.1] [--port 8000]
@@ -27,7 +28,8 @@ DEMO_DOMAINS = frozenset({
     "tarnwicklogistics.example",
     "halvornfintech.example",
 })
-BANNER = "DEMO: fixed DNS answers for 5 fictional .example domains; all other lookups are live."
+BANNER = ("DEMO: fixed DNS answers for 5 fictional .example domains; every other .example domain answers "
+          "'does not exist'; all other lookups are live.")
 
 
 class _Txt:
@@ -40,16 +42,22 @@ def _demo_base(name) -> str:
     return host[len("_dmarc."):] if host.startswith("_dmarc.") else host
 
 
+def _is_example(base: str) -> bool:
+    return base == "example" or base.endswith(".example")
+
+
 def install_demo_dns() -> None:
-    """Patch domain_verification so only DEMO_DOMAINS get fixed answers; everything else stays live."""
+    """Patch domain_verification: DEMO_DOMAINS get fixed answers, other .example names NXDOMAIN, the rest live."""
     live_resolve = dv._resolver.resolve
     live_whois, live_rdap = dv._whois_creation_date, dv._rdap_creation_date
 
     def resolve(name, rtype, *args, **kwargs):
         host = str(name).lower().rstrip(".")
         base = _demo_base(host)
-        if base not in DEMO_DOMAINS:
+        if not _is_example(base):
             return live_resolve(name, rtype, *args, **kwargs)
+        if base not in DEMO_DOMAINS:
+            raise dns.resolver.NXDOMAIN()
         if rtype == "MX" and base == host:
             return [object()]
         if rtype == "TXT":
@@ -57,10 +65,10 @@ def install_demo_dns() -> None:
         raise dns.resolver.NoAnswer()
 
     def whois(domain):
-        return None if _demo_base(domain) in DEMO_DOMAINS else live_whois(domain)
+        return None if _is_example(_demo_base(domain)) else live_whois(domain)
 
     def rdap(domain):
-        return None if _demo_base(domain) in DEMO_DOMAINS else live_rdap(domain)
+        return None if _is_example(_demo_base(domain)) else live_rdap(domain)
 
     dv._resolver.resolve = resolve
     dv._whois_creation_date = whois
