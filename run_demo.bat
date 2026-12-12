@@ -26,6 +26,7 @@ rem --- Demo environment -------------------------------------------------------
 set "DEMO_MODE=1"
 set "DATABASE_URL=sqlite:///./data/demo/demo.sqlite3"
 set "RATE_LIMIT=100/minute"
+set "LINK_CHECKS_PER_HOUR=500"
 set "INDICATOR_KEY_VERSION=1"
 set "ALLOWED_ORIGINS=%URL%"
 if not exist "data\demo" mkdir "data\demo"

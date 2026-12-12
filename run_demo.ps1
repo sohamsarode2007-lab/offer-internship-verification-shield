@@ -18,6 +18,7 @@ if (-not (Get-Command npm -ErrorAction SilentlyContinue)) {
 $env:DEMO_MODE = '1'
 $env:DATABASE_URL = 'sqlite:///./data/demo/demo.sqlite3'
 $env:RATE_LIMIT = '100/minute'
+$env:LINK_CHECKS_PER_HOUR = '500'
 $env:INDICATOR_KEY_VERSION = '1'
 $env:ALLOWED_ORIGINS = $url
 New-Item -ItemType Directory -Force 'data\demo' | Out-Null
